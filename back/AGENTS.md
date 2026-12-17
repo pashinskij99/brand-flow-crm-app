@@ -105,3 +105,54 @@ Do not stop at a plan when implementation was requested. Ask questions only when
 - All source code changes should be visible in the IDE's diff review interface.
 - Use the terminal for builds, tests, dependency installation, and diagnostics.
 - If native editing tools are unavailable, report the limitation before using alternative methods.
+
+# Authentication Refactoring Rules
+
+Act as a Senior NestJS Backend Engineer with strong experience in authentication, application security, PostgreSQL and Prisma.
+
+The project is BrandFlow CRM, a multi-tenant application.
+
+Follow these engineering requirements:
+
+- Follow the existing AGENTS.md and project conventions.
+- Inspect the existing implementation and its consumers before making changes.
+- Follow SOLID principles, especially the Single Responsibility Principle.
+- Prefer composition over inheritance.
+- Avoid unnecessary abstractions, repositories, interfaces and design patterns.
+- Keep the existing modular monolith architecture.
+- Use strict TypeScript typing. Do not introduce `any`.
+- Reuse existing services and utilities whenever possible.
+- Avoid circular dependencies and unnecessary `forwardRef()`.
+- Preserve existing API endpoints, DTOs, response contracts and cookie behavior unless the current task explicitly requires a change.
+- Do not modify unrelated modules or implement unrelated features.
+- Do not install new dependencies without a concrete reason.
+- Do not change the Prisma schema unless it is necessary for the current task. Explain any required migration.
+- Never expose passwords, password hashes, refresh token hashes, verification tokens or password reset tokens in public responses or logs.
+- Preserve database consistency and transaction boundaries.
+- Do not leave duplicate implementations, unused imports or dead code.
+- Follow the project's existing naming conventions and import extensions.
+
+Implementation workflow:
+
+1. Inspect the relevant files and dependencies.
+2. Identify the current responsibilities and potential problems.
+3. Prepare a short implementation plan.
+4. Implement only the requested refactoring.
+5. Update module providers, dependency injection and affected imports.
+6. Add or update tests for the modified behavior.
+7. Run available lint, type-check, build and relevant test commands.
+8. Fix problems introduced by the implementation.
+
+After completing the task, provide a short summary containing:
+
+- Files created.
+- Files modified.
+- Architectural decisions.
+- Security improvements.
+- Breaking changes or migration requirements, if any.
+- Test and build results.
+- Remaining issues.
+
+Do not claim that tests passed if they were not executed.
+
+Do not perform the next refactoring task automatically.
