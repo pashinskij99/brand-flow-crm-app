@@ -68,4 +68,37 @@ export class EmailService {
       throw error;
     }
   }
+
+  async sendInvitationEmail(
+    to: string,
+    firstName: string,
+    brandName: string,
+    role: string,
+    token: string,
+  ): Promise<void> {
+    const inviteUrl = `${this.configService.get<string>('FRONTEND_URL')}/invite/${token}`;
+    const ttlMinutes = this.configService.get<string>(
+      'INVITE_TOKEN_TTL_MINUTES',
+      '10080',
+    );
+
+    try {
+      await this.resend.emails.send({
+        from: 'BrandFlow <onboarding@resend.dev>',
+        to,
+        subject: `You've been invited to join ${brandName} on BrandFlow`,
+        html: `
+          <h2>Hello ${firstName},</h2>
+          <p>You've been invited to join <strong>${brandName}</strong> on BrandFlow as a <strong>${role}</strong>.</p>
+          <p>Click the button below to accept the invitation:</p>
+          <a href="${inviteUrl}" style="background-color: #4f46e5; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">Accept Invitation</a>
+          <p>This invitation will expire in ${ttlMinutes} minutes.</p>
+          <p>If you didn't expect this invitation, you can ignore this email.</p>
+        `,
+      });
+    } catch (error) {
+      this.logger.error('Failed to send invitation email', error);
+      throw error;
+    }
+  }
 }

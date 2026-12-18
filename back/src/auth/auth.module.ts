@@ -13,6 +13,7 @@ import { PasswordService } from './services/password.service.js';
 import { OAuthService } from './services/oauth.service.js';
 import { DatabaseModule } from '../database/database.module.js';
 import { UsersModule } from '../users/users.module.js';
+import { InvitationsModule } from './invitations.module.js';
 import { JwtModule } from '@nestjs/jwt';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { LocalStrategy } from './strategies/local.strategy.js';
@@ -29,6 +30,7 @@ import { BrandAuthGuard } from './guards/brand-auth.guard.js';
     ConfigModule,
     DatabaseModule,
     UsersModule,
+    InvitationsModule,
     JwtModule.registerAsync({
       imports: [ConfigModule],
       useFactory: async (configService: ConfigService) => ({
