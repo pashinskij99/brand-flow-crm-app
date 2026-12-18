@@ -7,6 +7,7 @@ import { HashService } from '../hash.service.js';
 import { EmailService } from '../email.service.js';
 import { BadRequestException, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { CreateInvitationDto } from '../dto/create-invitation.dto.js';
+import { SubscriptionService } from './subscription.service.js';
 
 const makeInvite = (overrides: Record<string, any> = {}) => ({
   id: 'invite-1',
@@ -30,6 +31,7 @@ describe('InvitationService', () => {
   let configService: any;
   let hashService: any;
   let emailService: any;
+  let subscriptionService: any;
 
   beforeEach(async () => {
     prisma = {
@@ -51,6 +53,10 @@ describe('InvitationService', () => {
     emailService = {
       sendInvitationEmail: vi.fn().mockResolvedValue(undefined),
     };
+    subscriptionService = {
+      acquireBrandLock: vi.fn().mockResolvedValue(undefined),
+      assertAvailableSeat: vi.fn().mockResolvedValue(undefined),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -59,6 +65,7 @@ describe('InvitationService', () => {
         { provide: ConfigService, useValue: configService },
         { provide: HashService, useValue: hashService },
         { provide: EmailService, useValue: emailService },
+        { provide: SubscriptionService, useValue: subscriptionService },
       ],
     }).compile();
 

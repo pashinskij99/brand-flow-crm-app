@@ -10,8 +10,14 @@ import { PrismaService } from '../../database/prisma.service.js';
 import { HashService } from '../hash.service.js';
 import { EmailService } from '../email.service.js';
 import { CreateInvitationDto } from '../dto/create-invitation.dto.js';
-import { generateInviteToken } from './invite-token.util.js';
-import { deriveInviteStatus, InviteStatus } from '../auth.types.js';
+import { generateInviteToken, hashInviteToken } from './invite-token.util.js';
+import {
+  deriveInviteStatus,
+  InviteStatus,
+  InvitePreviewResponse,
+  InvitePreviewBase,
+} from '../auth.types.js';
+import { SubscriptionService } from './subscription.service.js';
 
 const RESEND_RATE_LIMIT_MS = 3 * 60 * 1000; // 3 minutes
 
@@ -37,6 +43,7 @@ export class InvitationService {
     private readonly configService: ConfigService,
     private readonly hashService: HashService,
     private readonly emailService: EmailService,
+    private readonly subscriptionService: SubscriptionService,
   ) {
     const ttlMinutes = configService.get<string>(
       'INVITE_TOKEN_TTL_MINUTES',
@@ -274,6 +281,228 @@ export class InvitationService {
     });
 
     return this.buildInvitationResponse(revoked);
+  }
+
+  async previewInvitation(
+    token: string,
+    authenticatedUser: { id: string; email: string } | null,
+  ): Promise<InvitePreviewResponse> {
+    // Hash the token to find the invitation
+    const tokenHash = hashInviteToken(token);
+
+    const invite = await this.prisma.invite.findUnique({
+      where: { tokenHash },
+      include: {
+        brand: {
+          select: { id: true, name: true },
+        },
+      },
+    });
+
+    if (!invite) {
+      return this.buildPreviewBase('INVALID', null, null, null, null, null);
+    }
+
+    const status = deriveInviteStatus(
+      invite.expiresAt,
+      invite.acceptedAt,
+      invite.revokedAt,
+    );
+
+    const base: InvitePreviewBase = {
+      state: 'INVALID',
+      brandId: invite.brand.id,
+      brandName: invite.brand.name,
+      role: invite.role,
+      expiresAt: invite.expiresAt,
+    };
+
+    // Handle non-pending states
+    if (status === 'EXPIRED') {
+      return { ...base, state: 'EXPIRED', email: invite.email };
+    }
+
+    if (status === 'REVOKED') {
+      return { ...base, state: 'REVOKED', email: invite.email };
+    }
+
+    if (status === 'ACCEPTED') {
+      return { ...base, state: 'ALREADY_ACCEPTED', email: invite.email };
+    }
+
+    // status === 'PENDING' - check seat availability
+    let seatExceeded = false;
+    await this.prisma.$transaction(async (tx) => {
+      await this.subscriptionService.acquireBrandLock(tx, invite.brandId);
+      try {
+        await this.subscriptionService.assertAvailableSeat(tx, invite.brandId);
+      } catch (error: any) {
+        if (error?.code === 'SEAT_LIMIT_REACHED') {
+          seatExceeded = true;
+        } else {
+          throw error;
+        }
+      }
+    });
+
+    if (seatExceeded) {
+      return {
+        ...base,
+        state: 'SEAT_LIMIT_REACHED',
+        email: invite.email,
+      };
+    }
+
+    // Check if authenticated user is already a member of this brand
+    if (authenticatedUser) {
+      const existingMembership = await this.prisma.membership.findFirst({
+        where: {
+          brandId: invite.brandId,
+          userId: authenticatedUser.id,
+        },
+      });
+
+      if (existingMembership) {
+        // User is already a member - no additional seat needed
+        if (authenticatedUser.email === invite.email) {
+          return {
+            ...base,
+            state: 'READY_TO_ACCEPT',
+            email: invite.email,
+          };
+        }
+        return {
+          ...base,
+          state: 'EMAIL_MISMATCH',
+          email: invite.email,
+          authenticatedEmail: authenticatedUser.email,
+        };
+      }
+
+      // User is authenticated but not a member
+      if (authenticatedUser.email !== invite.email) {
+        return {
+          ...base,
+          state: 'EMAIL_MISMATCH',
+          email: invite.email,
+          authenticatedEmail: authenticatedUser.email,
+        };
+      }
+
+      // Authenticated user matches invitation email - check account status
+      const user = await this.prisma.user.findUnique({
+        where: { id: authenticatedUser.id },
+        select: {
+          id: true,
+          email: true,
+          status: true,
+          emailVerifiedAt: true,
+          lockedUntil: true,
+        },
+      });
+
+      if (!user) {
+        return {
+          ...base,
+          state: 'LOGIN_REQUIRED',
+          email: invite.email,
+        };
+      }
+
+      // Check account usability
+      if (
+        user.status === 'LOCKED' ||
+        user.status === 'DISABLED' ||
+        (user.lockedUntil && user.lockedUntil > new Date())
+      ) {
+        return {
+          ...base,
+          state: 'ACCOUNT_VERIFICATION_REQUIRED',
+          email: invite.email,
+        };
+      }
+
+      if (!user.emailVerifiedAt) {
+        return {
+          ...base,
+          state: 'ACCOUNT_VERIFICATION_REQUIRED',
+          email: invite.email,
+        };
+      }
+
+      return {
+        ...base,
+        state: 'READY_TO_ACCEPT',
+        email: invite.email,
+      };
+    }
+
+    // No authenticated user
+    // Check if account exists
+    const existingUser = await this.prisma.user.findUnique({
+      where: { email: invite.email },
+      select: {
+        id: true,
+        email: true,
+        status: true,
+        emailVerifiedAt: true,
+        lockedUntil: true,
+      },
+    });
+
+    if (existingUser) {
+      // Account exists but not authenticated
+      if (
+        existingUser.status === 'LOCKED' ||
+        existingUser.status === 'DISABLED' ||
+        (existingUser.lockedUntil && existingUser.lockedUntil > new Date())
+      ) {
+        return {
+          ...base,
+          state: 'ACCOUNT_VERIFICATION_REQUIRED',
+          email: invite.email,
+        };
+      }
+
+      if (!existingUser.emailVerifiedAt) {
+        return {
+          ...base,
+          state: 'ACCOUNT_VERIFICATION_REQUIRED',
+          email: invite.email,
+        };
+      }
+
+      return {
+        ...base,
+        state: 'LOGIN_REQUIRED',
+        email: invite.email,
+      };
+    }
+
+    // Account does not exist - anonymous request
+    return {
+      ...base,
+      state: 'REGISTER_REQUIRED',
+      email: invite.email,
+    };
+  }
+
+  private buildPreviewBase(
+    state: InvitePreviewBase['state'],
+    brandId: string | null,
+    brandName: string | null,
+    role: string | null,
+    expiresAt: Date | null,
+    email: string | null,
+  ): InvitePreviewResponse {
+    return {
+      state,
+      brandId,
+      brandName,
+      role,
+      expiresAt,
+      email,
+    } as InvitePreviewResponse;
   }
 
   private buildInvitationResponse(
