@@ -22,6 +22,8 @@ import { LocalAuthGuard } from './guards/local-auth.guard.js';
 import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
 import { GoogleAuthGuard } from './guards/google-auth.guard.js';
 import { GoogleAuthCallbackGuard } from './guards/google-auth.guard.js';
+import { ValidatedUser } from './auth.types.js';
+import { UsersService } from '../users/users.service.js';
 import { randomBytes } from 'node:crypto';
 import type { Request, Response } from 'express';
 
@@ -47,7 +49,10 @@ function getCookieConfig(maxAge: number, path: string) {
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly usersService: UsersService,
+  ) {}
 
   @Public()
   @Post('register')
@@ -69,7 +74,10 @@ export class AuthController {
   ) {
     console.log('Login !');
 
+    const validatedUser = req.user as ValidatedUser;
+
     const result = await this.authService.login(
+      validatedUser,
       dto,
       req.headers['user-agent'],
       req.ip,
@@ -198,8 +206,8 @@ export class AuthController {
   @Get('me')
   @HttpCode(HttpStatus.OK)
   async me(@Req() req: Request) {
-    const user = req.user as any;
-    return this.authService.getMe(user.id);
+    const user = req.user as ValidatedUser;
+    return this.usersService.getProfile(user.id);
   }
 
   @UseGuards(JwtAuthGuard)

@@ -6,6 +6,11 @@ import { EmailService } from './email.service.js';
 import { HashService } from './hash.service.js';
 import { TokenService } from './token.service.js';
 import { RefreshSessionService } from './refresh-session.service.js';
+import { SessionService } from './session.service.js';
+import { CredentialsService } from './services/credentials.service.js';
+import { EmailVerificationService } from './services/email-verification.service.js';
+import { RegistrationService } from './services/registration.service.js';
+import { PasswordService } from './services/password.service.js';
 import { OAuthService } from './services/oauth.service.js';
 import { ConflictException, UnauthorizedException } from '@nestjs/common';
 import { GoogleProfile } from './interfaces/google-profile.interface.js';
@@ -29,92 +34,102 @@ const makeUser = (overrides: Record<string, any> = {}) => ({
 
 describe('AuthService.googleLogin identity validation', () => {
   let service: AuthService;
-  let prisma: { user: { findUnique: any; findFirst: any }; $transaction: any };
-  let oauthService: { findOAuthAccount: any };
+  let oauthService: { authenticateGoogle: any };
 
   const issueTokens = vi.fn().mockResolvedValue({ user: makeUser(), tokens: {} });
 
   beforeEach(async () => {
-    prisma = {
-      user: {
-        findUnique: vi.fn(),
-        findFirst: vi.fn(),
-      },
-      $transaction: vi.fn(),
-    };
     oauthService = {
-      findOAuthAccount: vi.fn(),
+      authenticateGoogle: vi.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AuthService,
-        { provide: PrismaService, useValue: prisma },
+        { provide: PrismaService, useValue: {} },
         { provide: EmailService, useValue: {} },
         { provide: HashService, useValue: {} },
         { provide: TokenService, useValue: { generateTokens: vi.fn() } },
         { provide: RefreshSessionService, useValue: { createSession: vi.fn() } },
+        { provide: SessionService, useValue: { issueSession: issueTokens } },
+        { provide: CredentialsService, useValue: { validateCredentials: vi.fn() } },
+        { provide: EmailVerificationService, useValue: {} },
+        { provide: RegistrationService, useValue: {} },
+        { provide: PasswordService, useValue: {} },
         { provide: OAuthService, useValue: oauthService },
       ],
     }).compile();
 
     service = module.get<AuthService>(AuthService);
-    (service as any).issueTokensForUser = issueTokens;
     issueTokens.mockClear();
+    oauthService.authenticateGoogle.mockClear();
   });
 
-  it('authenticates only by exact provider + providerAccountId', async () => {
-    oauthService.findOAuthAccount.mockResolvedValue({
-      user: makeUser(),
-    });
+  it('delegates to OAuthService.authenticateGoogle', async () => {
+    oauthService.authenticateGoogle.mockResolvedValue(makeUser());
 
     await expect(service.googleLogin(profile)).resolves.toBeDefined();
-    expect(oauthService.findOAuthAccount).toHaveBeenCalledWith('GOOGLE', 'google-123');
-    expect(prisma.user.findUnique).not.toHaveBeenCalled();
+    expect(oauthService.authenticateGoogle).toHaveBeenCalledWith(profile);
   });
 
-  it('rejects when a user with the same email exists but has no matching Google account', async () => {
-    oauthService.findOAuthAccount.mockResolvedValue(null);
-    prisma.user.findUnique.mockResolvedValue({
-      id: 'user-1',
-      email: 'user@example.com',
-      status: 'ACTIVE',
-      lockedUntil: null,
-      accounts: [{ provider: 'GOOGLE', providerAccountId: 'other-id' }],
-    });
+  it('creates a session for an existing Google user', async () => {
+    const user = makeUser();
+    oauthService.authenticateGoogle.mockResolvedValue(user);
 
-    await expect(service.googleLogin(profile)).rejects.toThrow(ConflictException);
+    const result = await service.googleLogin(profile);
+
+    expect(result).toEqual({ user: makeUser(), tokens: {} });
+    expect(issueTokens).toHaveBeenCalledWith(user);
   });
 
-  it('rejects LOCKED users found via the exact Google account', async () => {
-    oauthService.findOAuthAccount.mockResolvedValue({
-      user: makeUser({ status: 'LOCKED' }),
-    });
+  it('rejects unverified Google email', async () => {
+    oauthService.authenticateGoogle.mockRejectedValue(
+      new UnauthorizedException('Google email is not verified'),
+    );
 
-    await expect(service.googleLogin(profile)).rejects.toThrow(UnauthorizedException);
+    await expect(service.googleLogin(profile)).rejects.toThrow(
+      UnauthorizedException,
+    );
+  });
+
+  it('rejects when OAuthService throws ConflictException', async () => {
+    oauthService.authenticateGoogle.mockRejectedValue(
+      new ConflictException('Account with this email already exists'),
+    );
+
+    await expect(service.googleLogin(profile)).rejects.toThrow(
+      ConflictException,
+    );
+  });
+
+  it('rejects LOCKED users', async () => {
+    oauthService.authenticateGoogle.mockRejectedValue(
+      new UnauthorizedException('Account is inactive'),
+    );
+
+    await expect(service.googleLogin(profile)).rejects.toThrow(
+      UnauthorizedException,
+    );
     expect(issueTokens).not.toHaveBeenCalled();
   });
 
-  it('rejects DISABLED users found via the exact Google account', async () => {
-    oauthService.findOAuthAccount.mockResolvedValue({
-      user: makeUser({ status: 'DISABLED' }),
-    });
+  it('rejects DISABLED users', async () => {
+    oauthService.authenticateGoogle.mockRejectedValue(
+      new UnauthorizedException('Account is inactive'),
+    );
 
-    await expect(service.googleLogin(profile)).rejects.toThrow(UnauthorizedException);
+    await expect(service.googleLogin(profile)).rejects.toThrow(
+      UnauthorizedException,
+    );
   });
 
   it('rejects users with a future lockedUntil', async () => {
-    oauthService.findOAuthAccount.mockResolvedValue({
-      user: makeUser({ lockedUntil: new Date(Date.now() + 60000) }),
-    });
+    oauthService.authenticateGoogle.mockRejectedValue(
+      new UnauthorizedException('Account is inactive'),
+    );
 
-    await expect(service.googleLogin(profile)).rejects.toThrow(UnauthorizedException);
-  });
-
-  it('rejects when the P2002 retry finds no matching Google account', async () => {
-    prisma.$transaction.mockRejectedValue({ code: 'P2002' });
-    oauthService.findOAuthAccount.mockResolvedValue(null);
-
-    await expect(service.googleLogin(profile)).rejects.toThrow({ code: 'P2002' });
+    await expect(service.googleLogin(profile)).rejects.toThrow(
+      UnauthorizedException,
+    );
   });
 });

@@ -31,6 +31,12 @@ export class RefreshSessionService {
     });
   }
 
+  async findSessionByHash(tokenHash: string) {
+    return this.prisma.refreshTokenSession.findUnique({
+      where: { tokenHash },
+    });
+  }
+
   async revokeSession(sessionId: string) {
     return this.prisma.refreshTokenSession.update({
       where: { id: sessionId },
@@ -60,6 +66,34 @@ export class RefreshSessionService {
         expiresAt: newExpiresAt,
         revokedAt: null,
       },
+    });
+  }
+
+  async consumeAndRotate(
+    sessionId: string,
+    newTokenHash: string,
+    newExpiresAt: Date,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const session = await tx.refreshTokenSession.update({
+        where: {
+          id: sessionId,
+          revokedAt: null,
+        },
+        data: { revokedAt: new Date() },
+      });
+
+      if (!session) {
+        throw new Error('Session already consumed or revoked');
+      }
+
+      return tx.refreshTokenSession.create({
+        data: {
+          userId: session.userId,
+          tokenHash: newTokenHash,
+          expiresAt: newExpiresAt,
+        },
+      });
     });
   }
 }

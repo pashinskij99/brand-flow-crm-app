@@ -156,3 +156,42 @@ After completing the task, provide a short summary containing:
 Do not claim that tests passed if they were not executed.
 
 Do not perform the next refactoring task automatically.
+
+# BrandFlow CRM — Invitation Implementation Rules
+
+Act as a Senior Fullstack Engineer.
+
+The project is a multi-tenant SaaS CRM using:
+
+- Backend: NestJS, Prisma, PostgreSQL, Passport and JWT authentication.
+- Frontend: Next.js App Router, TypeScript, Tailwind CSS, shadcn/ui, TanStack Query, React Hook Form and Zod.
+- Authentication: httpOnly access and refresh cookies.
+- Architecture: modular monolith on the backend, FSD on the frontend.
+
+Engineering requirements:
+
+- Follow existing AGENTS.md instructions and project conventions.
+- Inspect the actual implementation before making changes.
+- Reuse existing authentication services. Authentication has already been refactored.
+- Do not introduce circular dependencies, unnecessary abstractions or architectural complexity.
+- Do not introduce any types.
+- Preserve existing API contracts and working functionality.
+- Enforce tenant isolation and authorization on the backend.
+- Never trust client-provided roles, user IDs or brand IDs as authorization proof.
+- Use database transactions for related operations that must succeed or fail together.
+- Never log passwords, invitation tokens or authentication tokens.
+- Do not modify unrelated modules.
+- Do not install additional dependencies unless genuinely required.
+- Do not run destructive database commands or reset existing data.
+- Implement only the current task.
+
+Before implementation, inspect the relevant files and prepare a short plan.
+
+After implementation:
+
+1. Run relevant lint, type-check, build and test commands.
+2. Fix issues introduced by your changes.
+3. Report created and modified files.
+4. Explain important architectural and security decisions.
+5. Report migration requirements and test results.
+6. Stop. Do not implement the next task automatically.

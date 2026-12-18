@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, createHash } from 'node:crypto';
 import { TokenPayload, Tokens } from './auth.types.js';
 
 @Injectable()
@@ -50,7 +50,7 @@ export class TokenService {
     });
   }
 
-  hashToken(token: string): string {
-    return randomBytes(32).toString('hex') + ':' + token;
+  hashRefreshToken(token: string): string {
+    return createHash('sha256').update(token).digest('hex');
   }
 }

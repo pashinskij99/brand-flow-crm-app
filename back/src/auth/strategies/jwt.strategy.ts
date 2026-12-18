@@ -3,7 +3,7 @@ import { PassportStrategy } from '@nestjs/passport';
 import { Injectable, UnauthorizedException, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AuthService } from '../auth.service.js';
-import { TokenPayload } from '../auth.types.js';
+import { TokenPayload, ValidatedUser } from '../auth.types.js';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
@@ -24,7 +24,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     });
   }
 
-  async validate(payload: TokenPayload): Promise<any> {
+  async validate(payload: TokenPayload): Promise<ValidatedUser | null> {
     if (payload.type !== 'access') {
       throw new UnauthorizedException();
     }
