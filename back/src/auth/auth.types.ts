@@ -142,6 +142,32 @@ export interface InvitePreviewReadyToAccept extends InvitePreviewBase {
   email: string;
 }
 
+export interface InvitationAcceptanceResponse {
+  brandId: string;
+  membershipId: string;
+  role: string;
+}
+
+export type InvitationAcceptanceErrorCode =
+  | 'INVITATION_NOT_FOUND'
+  | 'INVITATION_EXPIRED'
+  | 'INVITATION_REVOKED'
+  | 'INVITATION_ALREADY_ACCEPTED'
+  | 'EMAIL_MISMATCH'
+  | 'SEAT_LIMIT_REACHED';
+
+export class InvitationAcceptanceError extends Error {
+  readonly code: InvitationAcceptanceErrorCode;
+  readonly statusCode: number;
+
+  constructor(code: InvitationAcceptanceErrorCode, message: string, statusCode: number) {
+    super(message);
+    this.code = code;
+    this.statusCode = statusCode;
+    this.name = 'InvitationAcceptanceError';
+  }
+}
+
 export type InvitePreviewResponse =
   | InvitePreviewInvalid
   | InvitePreviewExpired
