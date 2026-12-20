@@ -7,6 +7,11 @@ import type {
   MeResponse,
   ForgotPasswordDto,
   ResetPasswordDto,
+  InvitePreviewResponse,
+  AcceptInvitationRequest,
+  InvitationAcceptanceResponse,
+  RegisterInvitationRequest,
+  InvitationRegistrationResponse,
 } from '../types/auth.types';
 
 const api = createBrowserApi();
@@ -40,4 +45,13 @@ export const authApi = {
 
   resetPassword: (data: ResetPasswordDto) =>
     api.post<{ message: string }>('/auth/reset-password', data),
+
+  previewInvitation: (token: string) =>
+    api.post<InvitePreviewResponse>('/invitations/preview', { token }),
+
+  acceptInvitation: (data: AcceptInvitationRequest) =>
+    api.post<InvitationAcceptanceResponse>('/invitations/accept', data),
+
+  registerInvitation: (data: RegisterInvitationRequest) =>
+    api.post<InvitationRegistrationResponse>('/invitations/register', data),
 };
