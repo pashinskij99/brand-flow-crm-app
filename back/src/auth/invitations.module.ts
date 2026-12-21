@@ -1,3 +1,4 @@
+import { AppThrottlerModule } from '../common/security/throttler/throttler.module.js';
 import { Module } from '@nestjs/common';
 import { InvitationsController } from './invitations.controller.js';
 import { InvitationsPreviewController } from './invitations-preview.controller.js';
@@ -11,9 +12,27 @@ import { DatabaseModule } from '../database/database.module.js';
 import { HashService } from './hash.service.js';
 import { EmailService } from './email.service.js';
 import { SessionService } from './session.service.js';
+import { TokenService } from './token.service.js';
+import { RefreshSessionService } from './refresh-session.service.js';
+import { JwtModule } from '@nestjs/jwt';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 
 @Module({
-  imports: [DatabaseModule],
+  imports: [
+    AppThrottlerModule,
+    DatabaseModule,
+    ConfigModule,
+    JwtModule.registerAsync({
+      imports: [ConfigModule],
+      useFactory: async (configService: ConfigService) => ({
+        secret: configService.getOrThrow<string>('JWT_ACCESS_SECRET'),
+        signOptions: {
+          expiresIn: configService.getOrThrow<string>('JWT_ACCESS_EXPIRES_IN') as any,
+        },
+      }),
+      inject: [ConfigService],
+    }),
+  ],
   controllers: [
     InvitationsController,
     InvitationsPreviewController,
@@ -28,6 +47,8 @@ import { SessionService } from './session.service.js';
     HashService,
     EmailService,
     SessionService,
+    TokenService,
+    RefreshSessionService,
   ],
   exports: [InvitationService, InvitationAcceptanceService, InvitationRegistrationService],
 })

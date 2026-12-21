@@ -19,6 +19,13 @@ import {
 } from '../auth.types.js';
 import { SubscriptionService } from './subscription.service.js';
 
+function handleInvitationConflict(error: unknown): never {
+  if (error instanceof Error && 'code' in error && error.code === 'P2025') {
+    throw new BadRequestException('Invitation is no longer available');
+  }
+  throw error;
+}
+
 const RESEND_RATE_LIMIT_MS = 3 * 60 * 1000; // 3 minutes
 
 export interface InvitationResponse {
@@ -75,6 +82,10 @@ export class InvitationService {
     const expiresAt = new Date(Date.now() + this.inviteTokenTtlMs);
 
     const invite = await this.prisma.$transaction(async (tx) => {
+      // Serialize invitation creation per brand so concurrent requests
+      // cannot both pass the outstanding-invitation check.
+      await this.subscriptionService.acquireBrandLock(tx, brandId);
+
       // Check whether the intended recipient is already a brand member
       const existingMembership = await tx.membership.findFirst({
         where: {
@@ -118,6 +129,7 @@ export class InvitationService {
           expiresAt,
         },
         include: {
+          brand: { select: { name: true } },
           invitedBy: {
             select: { id: true, email: true },
           },
@@ -130,12 +142,12 @@ export class InvitationService {
       await this.emailService.sendInvitationEmail(
         email,
         email,
-        invite.invitedBy.email,
+        invite.brand.name,
         invite.role,
         token,
       );
-    } catch (error) {
-      this.logger.error('Failed to send invitation email', error);
+    } catch {
+      this.logger.error('Failed to send invitation email');
     }
 
     return this.buildInvitationResponse(invite);
@@ -209,30 +221,34 @@ export class InvitationService {
     const now = new Date();
 
     const updated = await this.prisma.invite.update({
-      where: { id: invitationId },
+      where: {
+        id: invitationId, brandId, tokenHash: invite.tokenHash,
+        acceptedAt: null, revokedAt: null,
+      },
       data: {
         tokenHash,
         expiresAt: newExpiresAt,
         updatedAt: now,
       },
       include: {
+        brand: { select: { name: true } },
         invitedBy: {
           select: { id: true, email: true },
         },
       },
-    });
+    }).catch(handleInvitationConflict);
 
     // Send email outside of the database transaction
     try {
       await this.emailService.sendInvitationEmail(
         updated.email,
         updated.email,
-        updated.invitedBy.email,
+        updated.brand.name,
         updated.role,
         token,
       );
-    } catch (error) {
-      this.logger.error('Failed to send invitation email', error);
+    } catch {
+      this.logger.error('Failed to send invitation email');
     }
 
     return this.buildInvitationResponse(updated);
@@ -269,7 +285,10 @@ export class InvitationService {
     }
 
     const revoked = await this.prisma.invite.update({
-      where: { id: invitationId },
+      where: {
+        id: invitationId, brandId, tokenHash: invite.tokenHash,
+        acceptedAt: null, revokedAt: null,
+      },
       data: {
         revokedAt: new Date(),
       },
@@ -278,7 +297,7 @@ export class InvitationService {
           select: { id: true, email: true },
         },
       },
-    });
+    }).catch(handleInvitationConflict);
 
     return this.buildInvitationResponse(revoked);
   }

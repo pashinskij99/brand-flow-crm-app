@@ -7,6 +7,7 @@ import { CsrfMiddleware } from './common/security/csrf/csrf.middleware.js';
 import { Request, Response, NextFunction } from 'express';
 import session from 'express-session';
 import { ConfigService } from '@nestjs/config';
+import { HttpExceptionFilter } from './common/filters/http-exception.filter.js';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -19,6 +20,7 @@ async function bootstrap() {
       transform: true,
     }),
   );
+  app.useGlobalFilters(new HttpExceptionFilter());
   app.use(cookieParser());
 
   const configService = app.get(ConfigService);

@@ -22,7 +22,7 @@ const makeInvite = (overrides: Record<string, any> = {}) => ({
   createdAt: new Date(),
   updatedAt: new Date(),
   brand: { id: 'brand-1', name: 'Test Brand' },
-  ...overrides,
+  ...overrides
 });
 
 describe('InvitationRegistrationService.registerInvitation', () => {
@@ -80,16 +80,16 @@ describe('InvitationRegistrationService.registerInvitation', () => {
       prisma.user.findUnique.mockResolvedValue(null);
       prisma.user.create.mockResolvedValue({
         id: 'user-1',
-        email: 'invitee@example.com',
+        email: 'invitee@example.com'
       });
       prisma.membership.create.mockResolvedValue({
         id: 'membership-1',
-        role: 'MEMBER',
+        role: 'MEMBER'
       });
       prisma.invite.update.mockResolvedValue({
         id: 'invite-1',
         acceptedAt: new Date(),
-        acceptedById: 'user-1',
+        acceptedById: 'user-1'
       });
 
       const result = await service.registerInvitation(
@@ -108,7 +108,7 @@ describe('InvitationRegistrationService.registerInvitation', () => {
         brandId: 'brand-1',
         membershipId: 'membership-1',
         role: 'MEMBER',
-        tokens: { accessToken: 'access-token', refreshToken: 'refresh-token' },
+        tokens: { accessToken: 'access-token', refreshToken: 'refresh-token' }
       });
       expect(hashService.hash).toHaveBeenCalledWith('Password123!');
       expect(prisma.user.create).toHaveBeenCalledWith({
@@ -120,7 +120,7 @@ describe('InvitationRegistrationService.registerInvitation', () => {
           status: 'ACTIVE',
           emailVerifiedAt: expect.any(Date),
         },
-        select: { id: true, email: true },
+        select: { id: true, email: true }
       });
       expect(prisma.membership.create).toHaveBeenCalledWith({
         data: {
@@ -128,21 +128,24 @@ describe('InvitationRegistrationService.registerInvitation', () => {
           brandId: 'brand-1',
           role: 'MEMBER',
         },
-        select: { id: true, role: true },
+        select: { id: true, role: true }
       });
       expect(prisma.invite.update).toHaveBeenCalledWith({
-        where: { id: 'invite-1' },
+        where: {
+          id: 'invite-1', tokenHash: hashInviteToken('register-token'),
+          acceptedAt: null, revokedAt: null, expiresAt: { gt: expect.any(Date) },
+        },
         data: {
           acceptedAt: expect.any(Date),
           acceptedById: 'user-1',
         },
-        select: { id: true },
+        select: { id: true }
       });
       expect(sessionService.issueSession).toHaveBeenCalledWith({
         id: 'user-1',
         email: 'invitee@example.com',
         emailVerifiedAt: expect.any(Date),
-        memberships: [{ brandId: 'brand-1', role: 'MEMBER' }],
+        memberships: [{ brandId: 'brand-1', role: 'MEMBER' }]
       });
     });
   });
@@ -160,8 +163,7 @@ describe('InvitationRegistrationService.registerInvitation', () => {
           'user-1',
         ),
       ).rejects.toMatchObject({
-        code: 'AUTHENTICATED_REQUEST',
-        statusCode: 400,
+        code: 'AUTHENTICATED_REQUEST'
       });
     });
   });
@@ -181,8 +183,7 @@ describe('InvitationRegistrationService.registerInvitation', () => {
           null,
         ),
       ).rejects.toMatchObject({
-        code: 'INVITATION_NOT_FOUND',
-        statusCode: 404,
+        code: 'INVITATION_NOT_FOUND'
       });
     });
 
@@ -201,8 +202,7 @@ describe('InvitationRegistrationService.registerInvitation', () => {
           null,
         ),
       ).rejects.toMatchObject({
-        code: 'INVITATION_EXPIRED',
-        statusCode: 400,
+        code: 'INVITATION_EXPIRED'
       });
     });
 
@@ -221,8 +221,7 @@ describe('InvitationRegistrationService.registerInvitation', () => {
           null,
         ),
       ).rejects.toMatchObject({
-        code: 'INVITATION_REVOKED',
-        statusCode: 400,
+        code: 'INVITATION_REVOKED'
       });
     });
 
@@ -241,8 +240,7 @@ describe('InvitationRegistrationService.registerInvitation', () => {
           null,
         ),
       ).rejects.toMatchObject({
-        code: 'INVITATION_ALREADY_ACCEPTED',
-        statusCode: 400,
+        code: 'INVITATION_ALREADY_ACCEPTED'
       });
     });
   });
@@ -264,8 +262,7 @@ describe('InvitationRegistrationService.registerInvitation', () => {
           null,
         ),
       ).rejects.toMatchObject({
-        code: 'ACCOUNT_ALREADY_EXISTS',
-        statusCode: 409,
+        code: 'ACCOUNT_ALREADY_EXISTS'
       });
     });
   });
@@ -295,8 +292,7 @@ describe('InvitationRegistrationService.registerInvitation', () => {
           null,
         ),
       ).rejects.toMatchObject({
-        code: 'SEAT_LIMIT_REACHED',
-        statusCode: 409,
+        code: 'SEAT_LIMIT_REACHED'
       });
     });
   });
@@ -308,17 +304,17 @@ describe('InvitationRegistrationService.registerInvitation', () => {
       prisma.user.findUnique.mockResolvedValue(null);
       prisma.user.create.mockResolvedValueOnce({
         id: 'user-1',
-        email: 'invitee@example.com',
+        email: 'invitee@example.com'
       });
       prisma.user.create.mockResolvedValueOnce(null);
       prisma.membership.create.mockResolvedValueOnce({
         id: 'membership-1',
-        role: 'MEMBER',
+        role: 'MEMBER'
       });
       prisma.invite.update.mockResolvedValueOnce({
         id: 'invite-1',
         acceptedAt: new Date(),
-        acceptedById: 'user-1',
+        acceptedById: 'user-1'
       });
       prisma.invite.update.mockResolvedValueOnce(null);
 
@@ -361,16 +357,16 @@ describe('InvitationRegistrationService.registerInvitation', () => {
       prisma.user.findUnique.mockResolvedValue(null);
       prisma.user.create.mockResolvedValue({
         id: 'user-1',
-        email: 'invitee@example.com',
+        email: 'invitee@example.com'
       });
       prisma.membership.create.mockResolvedValue({
         id: 'membership-1',
-        role: 'MEMBER',
+        role: 'MEMBER'
       });
       prisma.invite.update.mockResolvedValue({
         id: 'invite-1',
         acceptedAt: new Date(),
-        acceptedById: 'user-1',
+        acceptedById: 'user-1'
       });
       sessionService.issueSession.mockRejectedValue(new Error('Session failed'));
 

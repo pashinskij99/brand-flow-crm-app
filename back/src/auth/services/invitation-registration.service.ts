@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Injectable,
   Logger,
 } from '@nestjs/common';
@@ -8,15 +9,14 @@ import { SessionService } from '../session.service.js';
 import { RegisterInvitationDto } from '../dto/register-invitation.dto.js';
 import { hashInviteToken } from './invite-token.util.js';
 import { SubscriptionService } from './subscription.service.js';
+import { HttpException } from '@nestjs/common';
 
-export class InvitationRegistrationError extends Error {
+export class InvitationRegistrationError extends HttpException {
   readonly code: string;
-  readonly statusCode: number;
 
   constructor(code: string, message: string, statusCode: number) {
-    super(message);
+    super(message, statusCode);
     this.code = code;
-    this.statusCode = statusCode;
     this.name = 'InvitationRegistrationError';
   }
 }
@@ -88,7 +88,7 @@ export class InvitationRegistrationService {
 
       // Re-load the invitation within the transaction
       const currentInvite = await tx.invite.findUnique({
-        where: { id: invite.id },
+        where: { id: invite.id, tokenHash },
         include: {
           brand: {
             select: { id: true, name: true },
@@ -171,6 +171,15 @@ export class InvitationRegistrationService {
           id: true,
           email: true,
         },
+      }).catch((error: unknown) => {
+        // Different brands lock independently. The unique email constraint
+        // decides which registration wins when both pass the lookup.
+        if (error instanceof Error && 'code' in error && error.code === 'P2002') {
+          throw new InvitationRegistrationError(
+            'ACCOUNT_ALREADY_EXISTS', 'An account with this email already exists', 409,
+          );
+        }
+        throw error;
       });
 
       // Create the membership in the invited brand
@@ -188,7 +197,10 @@ export class InvitationRegistrationService {
 
       // Mark the invitation as accepted
       const accepted = await tx.invite.update({
-        where: { id: currentInvite.id },
+        where: {
+          id: currentInvite.id, tokenHash, acceptedAt: null, revokedAt: null,
+          expiresAt: { gt: new Date() },
+        },
         data: {
           acceptedAt: now,
           acceptedById: user.id,
@@ -196,6 +208,11 @@ export class InvitationRegistrationService {
         select: {
           id: true,
         },
+      }).catch((error: unknown) => {
+        if (error instanceof Error && 'code' in error && error.code === 'P2025') {
+          throw new BadRequestException('Invitation is no longer available');
+        }
+        throw error;
       });
 
       if (!accepted) {
@@ -225,8 +242,8 @@ export class InvitationRegistrationService {
           memberships: [{ brandId: result.brandId, role: result.role }],
         });
         tokens = sessionResult.tokens;
-      } catch (error) {
-        this.logger.error('Failed to create session after invitation registration', error);
+      } catch {
+        this.logger.error('Failed to create session after invitation registration');
         tokens = { accessToken: '', refreshToken: '' };
       }
 

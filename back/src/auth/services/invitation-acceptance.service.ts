@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Injectable,
   Logger,
 } from '@nestjs/common';
@@ -28,7 +29,7 @@ export class InvitationAcceptanceService {
 
     return this.prisma.$transaction(async (tx) => {
       // Acquire brand-level advisory lock to serialize concurrent acceptance
-      // and revocation operations for the same brand.
+      // and registration operations for the same brand.
       // We need the brandId first, so load the invitation without lock first,
       // then re-load within the transaction with lock.
       const invite = await tx.invite.findUnique({
@@ -53,7 +54,7 @@ export class InvitationAcceptanceService {
 
       // Re-load the invitation within the transaction to get current state
       const currentInvite = await tx.invite.findUnique({
-        where: { id: invite.id },
+        where: { id: invite.id, tokenHash },
         include: {
           brand: {
             select: { id: true, name: true },
@@ -167,23 +168,13 @@ export class InvitationAcceptanceService {
         },
       });
 
-      if (existingMembership) {
-        // User already belongs to this brand - no new seat needed
-        return {
-          brandId: currentInvite.brandId,
-          membershipId: existingMembership.id,
-          role: existingMembership.role,
-        };
+      // Consume the invitation even if the user joined through another path.
+      // Preserve their existing role and avoid charging a second seat.
+      if (!existingMembership) {
+        await this.subscriptionService.assertAvailableSeat(tx, currentInvite.brandId);
       }
 
-      // Validate subscription seat availability
-      await this.subscriptionService.assertAvailableSeat(
-        tx,
-        currentInvite.brandId,
-      );
-
-      // Create the membership
-      const membership = await tx.membership.create({
+      const membership = existingMembership ?? await tx.membership.create({
         data: {
           userId: userId,
           brandId: currentInvite.brandId,
@@ -197,7 +188,10 @@ export class InvitationAcceptanceService {
 
       // Atomically mark the invitation as accepted
       const accepted = await tx.invite.update({
-        where: { id: currentInvite.id },
+        where: {
+          id: currentInvite.id, tokenHash, acceptedAt: null, revokedAt: null,
+          expiresAt: { gt: new Date() },
+        },
         data: {
           acceptedAt: new Date(),
           acceptedById: userId,
@@ -205,6 +199,11 @@ export class InvitationAcceptanceService {
         select: {
           id: true,
         },
+      }).catch((error: unknown) => {
+        if (error instanceof Error && 'code' in error && error.code === 'P2025') {
+          throw new BadRequestException('Invitation is no longer available');
+        }
+        throw error;
       });
 
       if (!accepted) {

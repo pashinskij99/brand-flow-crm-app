@@ -76,7 +76,14 @@ export class EmailService {
     role: string,
     token: string,
   ): Promise<void> {
-    const inviteUrl = `${this.configService.get<string>('FRONTEND_URL')}/invite/${token}`;
+    const origin = new URL(this.configService.getOrThrow<string>('FRONTEND_URL'));
+    if (origin.protocol !== 'https:' &&
+        !(process.env.NODE_ENV !== 'production' && origin.protocol === 'http:')) {
+      throw new Error('Invalid invitation origin');
+    }
+    const inviteUrl = new URL('/invite/' + encodeURIComponent(token), origin).href;
+    const escapeHtml = (value: string) => value.replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;').replaceAll('>', '&gt;');
     const ttlMinutes = this.configService.get<string>(
       'INVITE_TOKEN_TTL_MINUTES',
       '10080',
@@ -88,8 +95,8 @@ export class EmailService {
         to,
         subject: `You've been invited to join ${brandName} on BrandFlow`,
         html: `
-          <h2>Hello ${firstName},</h2>
-          <p>You've been invited to join <strong>${brandName}</strong> on BrandFlow as a <strong>${role}</strong>.</p>
+          <h2>Hello ${escapeHtml(firstName)},</h2>
+          <p>You've been invited to join <strong>${escapeHtml(brandName)}</strong> on BrandFlow as a <strong>${role}</strong>.</p>
           <p>Click the button below to accept the invitation:</p>
           <a href="${inviteUrl}" style="background-color: #4f46e5; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">Accept Invitation</a>
           <p>This invitation will expire in ${ttlMinutes} minutes.</p>
@@ -97,7 +104,7 @@ export class EmailService {
         `,
       });
     } catch (error) {
-      this.logger.error('Failed to send invitation email', error);
+      this.logger.error('Failed to send invitation email');
       throw error;
     }
   }

@@ -1,11 +1,15 @@
+import { InvitationDatabaseFilter } from './invitation-database.filter.js';
+import { ThrottlerGuard } from '@nestjs/throttler';
 import {
   Controller,
+  Header,
   Post,
   Body,
   HttpCode,
   HttpStatus,
   Req,
   Res,
+  UseFilters,
   UseGuards,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
@@ -34,12 +38,15 @@ function getCookieConfig(maxAge: number, path: string) {
 }
 
 @Controller('invitations')
+@UseFilters(InvitationDatabaseFilter)
+@UseGuards(ThrottlerGuard)
 export class InvitationsRegisterController {
   constructor(
     private readonly invitationRegistrationService: InvitationRegistrationService,
   ) {}
 
   @Post('register')
+  @Header('Cache-Control', 'private, no-store')
   @HttpCode(HttpStatus.CREATED)
   @Throttle({ default: { limit: 3, ttl: 3600_000 } })
   @UseGuards(OptionalJwtAuthGuard)
@@ -56,7 +63,7 @@ export class InvitationsRegisterController {
     );
 
     // Set access and refresh tokens using existing cookie handling
-    if (result.tokens) {
+    if (result.tokens.accessToken && result.tokens.refreshToken) {
       const accessMaxAge = 15 * 60 * 1000; // 15 minutes
       const refreshMaxAge = 7 * 24 * 60 * 60 * 1000; // 7 days
 

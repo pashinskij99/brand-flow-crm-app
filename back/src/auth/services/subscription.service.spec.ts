@@ -11,6 +11,7 @@ const makeTx = (overrides: Record<string, any> = {}) => ({
     findUnique: vi.fn(),
   },
   $queryRawUnsafe: vi.fn(),
+  $executeRawUnsafe: vi.fn(),
   ...overrides,
 });
 
@@ -157,9 +158,14 @@ describe('SubscriptionService', () => {
         service.assertAvailableSeat(tx, 'brand-1'),
       ).rejects.toMatchObject({
         code: 'SEAT_LIMIT_REACHED',
-        statusCode: 409,
         name: 'SeatLimitReachedError',
       });
+      try {
+        await service.assertAvailableSeat(tx, 'brand-1');
+        expect.unreachable();
+      } catch (error: any) {
+        expect(error.getStatus()).toBe(409);
+      }
     });
 
     it('throws when over limit', async () => {
@@ -180,33 +186,33 @@ describe('SubscriptionService', () => {
 
   describe('acquireBrandLock', () => {
     it('calls pg_advisory_xact_lock with brand hash', async () => {
-      tx.$queryRawUnsafe.mockResolvedValue([]);
+      tx.$executeRawUnsafe.mockResolvedValue([]);
 
       await service.acquireBrandLock(tx, 'brand-1');
 
-      expect(tx.$queryRawUnsafe).toHaveBeenCalledWith(
+      expect(tx.$executeRawUnsafe).toHaveBeenCalledWith(
         'SELECT pg_advisory_xact_lock($1)',
         expect.any(Number),
       );
     });
 
     it('uses consistent hash for same brandId', async () => {
-      tx.$queryRawUnsafe.mockResolvedValue([]);
+      tx.$executeRawUnsafe.mockResolvedValue([]);
 
       await service.acquireBrandLock(tx, 'brand-1');
       await service.acquireBrandLock(tx, 'brand-1');
 
-      const calls = tx.$queryRawUnsafe.mock.calls;
+      const calls = tx.$executeRawUnsafe.mock.calls;
       expect(calls[0][1]).toBe(calls[1][1]);
     });
 
     it('uses different hash for different brandIds', async () => {
-      tx.$queryRawUnsafe.mockResolvedValue([]);
+      tx.$executeRawUnsafe.mockResolvedValue([]);
 
       await service.acquireBrandLock(tx, 'brand-1');
       await service.acquireBrandLock(tx, 'brand-2');
 
-      const calls = tx.$queryRawUnsafe.mock.calls;
+      const calls = tx.$executeRawUnsafe.mock.calls;
       expect(calls[0][1]).not.toBe(calls[1][1]);
     });
   });

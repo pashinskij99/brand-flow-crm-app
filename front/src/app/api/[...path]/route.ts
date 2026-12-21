@@ -8,7 +8,7 @@ if (!API_URL) {
 
 const ALLOWED_METHODS = new Set(["GET", "POST", "PUT", "PATCH", "DELETE"]);
 
-const FORWARD_HEADERS = new Set(["content-type", "accept", "authorization"]);
+const FORWARD_HEADERS = new Set(["content-type", "accept", "authorization", "x-csrf-token"]);
 
 async function forwardRequest(
   request: NextRequest,

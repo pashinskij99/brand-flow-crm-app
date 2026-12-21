@@ -1,12 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useInvitationPreview } from "@/features/auth/hooks/use-invitation-preview";
 import { useInvitationAccept } from "@/features/auth/hooks/use-invitation-accept";
 import { useInvitationRegister } from "@/features/auth/hooks/use-invitation-register";
-import { useLoginForm } from "@/features/auth/hooks/use-login";
-import { useRegisterForm } from "@/features/auth/hooks/use-register";
+import { useCsrfToken, useLogout } from "@/features/auth/api/auth.queries";
 import { LoginForm } from "@/features/auth/components/login-form";
 // import { toast } from "@/components/ui/sonner";
 import { toast } from "sonner";
@@ -21,19 +20,15 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Separator } from "@/components/ui/separator";
 import { AlertCircle, CheckCircle, Loader2, Mail, User } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import type {
-  InvitePreviewEmailMismatch,
-  InvitePreviewResponse,
-} from "@/features/auth/types/auth.types";
+import type { InvitePreviewEmailMismatch } from "@/features/auth/types/auth.types";
 
 const RegisterInvitationSchema = z.object({
-  firstName: z.string().min(1, "First name is required").trim(),
-  lastName: z.string().min(1, "Last name is required").trim(),
+  firstName: z.string().trim().min(1, "First name is required"),
+  lastName: z.string().trim().min(1, "Last name is required"),
   password: z
     .string()
     .min(10, "Password must be at least 10 characters")
@@ -48,20 +43,15 @@ const RegisterInvitationSchema = z.object({
 
 type RegisterInvitationFormValues = z.infer<typeof RegisterInvitationSchema>;
 
-export default function InvitePage({
-  searchParams,
-}: {
-  searchParams: { token?: string };
-}) {
-  const token = searchParams.token || "";
+export default function InvitePage() {
+  const { token } = useParams<{ token: string }>();
   const router = useRouter();
   const previewMutation = useInvitationPreview();
   const acceptMutation = useInvitationAccept();
   const registerMutation = useInvitationRegister();
-  const { login } = useLoginForm();
-  const { register: registerAccount } = useRegisterForm();
-
-  const [preview, setPreview] = useState<InvitePreviewResponse | null>(null);
+  const logout = useLogout();
+  const csrf = useCsrfToken();
+  const { mutate: loadPreview, data: preview } = previewMutation;
   const [isRegistering, setIsRegistering] = useState(false);
   const [isAccepting, setIsAccepting] = useState(false);
 
@@ -75,40 +65,18 @@ export default function InvitePage({
   });
 
   useEffect(() => {
-    if (token) {
-      previewMutation.mutate(token);
-    }
-  }, [token, previewMutation]);
-
-  useEffect(() => {
-    if (previewMutation.isSuccess && previewMutation.data) {
-      setPreview(previewMutation.data);
-    }
-  }, [previewMutation.isSuccess, previewMutation.data]);
-
-  useEffect(() => {
-    if (acceptMutation.isSuccess && acceptMutation.data) {
-      toast.success("Successfully joined the team!");
-      router.push(`/dashboard/${acceptMutation.data.brandId}`);
-    }
-  }, [acceptMutation.isSuccess, acceptMutation.data, router]);
-
-  useEffect(() => {
-    if (registerMutation.isSuccess && registerMutation.data) {
-      toast.success("Account created and joined the team!");
-      router.push(`/dashboard/${registerMutation.data.brandId}`);
-    }
-  }, [registerMutation.isSuccess, registerMutation.data, router]);
+    if (token && csrf.isSuccess) loadPreview(token);
+  }, [token, csrf.isSuccess, loadPreview]);
 
   const handleAccept = async () => {
     if (!token) return;
     setIsAccepting(true);
     try {
       await acceptMutation.mutateAsync(token);
-    } catch (err: any) {
-      toast.error(
-        err?.response?.data?.message || "Failed to accept invitation",
-      );
+      toast.success("Successfully joined the team!");
+      router.replace("/dashboard");
+    } catch {
+      toast.error("Failed to accept invitation");
       // Refetch preview to get updated state
       if (token) {
         previewMutation.mutate(token);
@@ -127,8 +95,10 @@ export default function InvitePage({
         lastName: data.lastName,
         password: data.password,
       });
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || "Registration failed");
+      toast.success("Successfully joined the team!");
+      router.replace("/dashboard");
+    } catch {
+      toast.error("Registration failed");
       if (token) {
         previewMutation.mutate(token);
       }
@@ -137,19 +107,7 @@ export default function InvitePage({
     }
   };
 
-  const handleLogin = async (data: { email: string; password: string }) => {
-    try {
-      await login(data);
-      // Refetch preview after login
-      if (token) {
-        previewMutation.mutate(token);
-      }
-    } catch {
-      // Error handled by login hook
-    }
-  };
-
-  if (previewMutation.isPending && !preview) {
+  if (csrf.isPending || (csrf.isSuccess && (previewMutation.isIdle || previewMutation.isPending))) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-zinc-50 px-4">
         <div className="w-full max-w-md">
@@ -173,13 +131,13 @@ export default function InvitePage({
           <Card>
             <CardContent className="p-8 text-center">
               <AlertCircle className="mx-auto h-6 w-6 text-destructive" />
-              <CardTitle className="mb-2">Invalid Invitation</CardTitle>
+              <CardTitle className="mb-2">Unable to load invitation</CardTitle>
               <CardDescription>
-                This invitation link is invalid or has expired.
+                Please try again.
               </CardDescription>
               <CardFooter>
-                <Button>
-                  <a href="/auth/login">Go to login</a>
+                <Button onClick={() => csrf.isError ? void csrf.refetch() : loadPreview(token)}>
+                  Retry
                 </Button>
               </CardFooter>
             </CardContent>
@@ -192,10 +150,8 @@ export default function InvitePage({
   const {
     state,
     email,
-    brandId,
     brandName,
     role,
-    expiresAt,
   } = preview;
   const authenticatedEmail = (preview as InvitePreviewEmailMismatch).authenticatedEmail;
 
@@ -299,6 +255,7 @@ export default function InvitePage({
         <CardContent className="space-y-6">
           <form
             onSubmit={registerForm.handleSubmit(handleRegister)}
+            noValidate
             className="space-y-6"
           >
             <div className="space-y-2">
@@ -384,7 +341,7 @@ export default function InvitePage({
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
-          <LoginForm />
+          <LoginForm onAuthenticated={() => loadPreview(token)} />
         </CardContent>
       </CardContent>
     </Card>
@@ -403,12 +360,11 @@ export default function InvitePage({
         <CardFooter>
           <Button
             variant="outline"
-            onClick={() => {
-              // Sign out - clear cookies
-              document.cookie = "access_token=; Path=/; Max-Age=0";
-              document.cookie = "refresh_token=; Path=/auth/refresh; Max-Age=0";
-              router.push("/auth/login");
-            }}
+            disabled={logout.isPending}
+            onClick={() => logout.mutate(undefined, {
+              onSuccess: () => loadPreview(token),
+              onError: () => toast.error("Sign out failed"),
+            })}
           >
             Sign out
           </Button>

@@ -1,5 +1,8 @@
+import { InvitationDatabaseFilter } from './invitation-database.filter.js';
+import { ThrottlerGuard } from '@nestjs/throttler';
 import {
   Controller,
+  Header,
   Post,
   Body,
   HttpCode,
@@ -7,6 +10,7 @@ import {
   Get,
   Param,
   Delete,
+  UseFilters,
   UseGuards,
   Req,
 } from '@nestjs/common';
@@ -19,10 +23,13 @@ import { BrandRoles } from './guards/brand-auth.guard.js';
 import type { Request } from 'express';
 
 @Controller('brands/:brandId/invitations')
+@UseFilters(InvitationDatabaseFilter)
+@UseGuards(ThrottlerGuard)
 export class InvitationsController {
   constructor(private readonly invitationService: InvitationService) {}
 
   @Post()
+  @Header('Cache-Control', 'private, no-store')
   @HttpCode(HttpStatus.CREATED)
   @UseGuards(JwtAuthGuard, BrandAuthGuard)
   @BrandRoles('OWNER')
@@ -31,11 +38,12 @@ export class InvitationsController {
     @Req() req: Request,
     @Body() dto: CreateInvitationDto,
   ): Promise<InvitationResponse> {
-    const user = req.user as any;
+    const user = req.user as { id: string };
     return this.invitationService.createInvitation(brandId, user.id, dto);
   }
 
   @Get()
+  @Header('Cache-Control', 'private, no-store')
   @HttpCode(HttpStatus.OK)
   @UseGuards(JwtAuthGuard, BrandAuthGuard)
   @BrandRoles('OWNER', 'MANAGER', 'MEMBER')
@@ -46,6 +54,7 @@ export class InvitationsController {
   }
 
   @Post(':invitationId/resend')
+  @Header('Cache-Control', 'private, no-store')
   @HttpCode(HttpStatus.OK)
   @UseGuards(JwtAuthGuard, BrandAuthGuard)
   @BrandRoles('OWNER')
@@ -57,6 +66,7 @@ export class InvitationsController {
   }
 
   @Delete(':invitationId')
+  @Header('Cache-Control', 'private, no-store')
   @HttpCode(HttpStatus.OK)
   @UseGuards(JwtAuthGuard, BrandAuthGuard)
   @BrandRoles('OWNER')

@@ -1,12 +1,12 @@
 import {
   Injectable,
   Logger,
+  ConflictException,
 } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service.js';
 
-export class SeatLimitReachedError extends Error {
+export class SeatLimitReachedError extends ConflictException {
   readonly code = 'SEAT_LIMIT_REACHED';
-  readonly statusCode = 409;
 
   constructor(public readonly brandId: string) {
     super('Seat limit reached for brand');
@@ -28,6 +28,7 @@ interface PrismaTx {
     } | null>;
   };
   $queryRawUnsafe: (query: string, ...params: any[]) => Promise<any>;
+  $executeRawUnsafe: (query: string, ...params: any[]) => Promise<any>;
 }
 
 @Injectable()
@@ -82,7 +83,7 @@ export class SubscriptionService {
     // serialize seat-changing workflows for the same brand. The lock is
     // automatically released when the transaction commits or rolls back.
     const brandHash = this.hashBrandId(brandId);
-    await tx.$queryRawUnsafe(
+    await tx.$executeRawUnsafe(
       'SELECT pg_advisory_xact_lock($1)',
       brandHash,
     );

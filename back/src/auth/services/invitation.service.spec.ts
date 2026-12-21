@@ -13,6 +13,7 @@ const makeInvite = (overrides: Record<string, any> = {}) => ({
   id: 'invite-1',
   email: 'invitee@example.com',
   brandId: 'brand-1',
+  brand: { name: 'Acme' },
   role: 'MEMBER',
   tokenHash: 'hashed-token',
   invitedById: 'owner-1',
@@ -132,7 +133,7 @@ describe('InvitationService', () => {
 
     it('rejects invalid role', async () => {
       await expect(
-        service.createInvitation('brand-1', 'owner-1', { ...dto, role: 'OWNER' as any }),
+        service.createInvitation('brand-1', 'owner-1', { email: dto.email, role: 'OWNER' as CreateInvitationDto['role'] }),
       ).rejects.toThrow(BadRequestException);
     });
 
@@ -151,7 +152,7 @@ describe('InvitationService', () => {
         return fn(tx);
       });
 
-      await service.createInvitation('brand-1', 'owner-1', { ...dto, email: 'Invitee@Example.COM' });
+      await service.createInvitation('brand-1', 'owner-1', { role: dto.role, email: 'Invitee@Example.COM' });
 
       expect(prisma.$transaction).toHaveBeenCalled();
     });

@@ -26,7 +26,7 @@ const LoginFormSchema = z.object({
 
 type LoginFormValues = z.infer<typeof LoginFormSchema>;
 
-export function LoginForm() {
+export function LoginForm({ onAuthenticated }: { onAuthenticated?: () => void } = {}) {
   const { login, isPending, error } = useLoginForm();
   const router = useRouter();
   const { data: csrfToken, isLoading: csrfLoading } = useCsrfToken();
@@ -41,7 +41,7 @@ export function LoginForm() {
 
   const onSubmit = async (data: LoginFormValues) => {
     try {
-      await login(data);
+      await login(data, onAuthenticated);
     } catch {
       // Error is handled by the hook and displayed via form error
     }

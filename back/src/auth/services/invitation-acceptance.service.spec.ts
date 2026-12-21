@@ -20,7 +20,7 @@ const makeInvite = (overrides: Record<string, any> = {}) => ({
   createdAt: new Date(),
   updatedAt: new Date(),
   brand: { id: 'brand-1', name: 'Test Brand' },
-  ...overrides,
+  ...overrides
 });
 
 const makeUser = (overrides: Record<string, any> = {}) => ({
@@ -29,7 +29,7 @@ const makeUser = (overrides: Record<string, any> = {}) => ({
   status: 'ACTIVE',
   emailVerifiedAt: new Date(),
   lockedUntil: null,
-  ...overrides,
+  ...overrides
 });
 
 describe('InvitationAcceptanceService.acceptInvitation', () => {
@@ -75,12 +75,12 @@ describe('InvitationAcceptanceService.acceptInvitation', () => {
       prisma.membership.findFirst.mockResolvedValue(null);
       prisma.membership.create.mockResolvedValue({
         id: 'membership-1',
-        role: 'MEMBER',
+        role: 'MEMBER'
       });
       prisma.invite.update.mockResolvedValue({
         id: 'invite-1',
         acceptedAt: new Date(),
-        acceptedById: 'user-1',
+        acceptedById: 'user-1'
       });
 
       const result = await service.acceptInvitation('accept-token', 'user-1');
@@ -88,7 +88,7 @@ describe('InvitationAcceptanceService.acceptInvitation', () => {
       expect(result).toEqual({
         brandId: 'brand-1',
         membershipId: 'membership-1',
-        role: 'MEMBER',
+        role: 'MEMBER'
       });
       expect(prisma.membership.create).toHaveBeenCalledWith({
         data: {
@@ -96,15 +96,18 @@ describe('InvitationAcceptanceService.acceptInvitation', () => {
           brandId: 'brand-1',
           role: 'MEMBER',
         },
-        select: { id: true, role: true },
+        select: { id: true, role: true }
       });
       expect(prisma.invite.update).toHaveBeenCalledWith({
-        where: { id: 'invite-1' },
+        where: {
+          id: 'invite-1', tokenHash: hashInviteToken('accept-token'),
+          acceptedAt: null, revokedAt: null, expiresAt: { gt: expect.any(Date) },
+        },
         data: {
           acceptedAt: expect.any(Date),
           acceptedById: 'user-1',
         },
-        select: { id: true },
+        select: { id: true }
       });
     });
 
@@ -116,12 +119,12 @@ describe('InvitationAcceptanceService.acceptInvitation', () => {
       prisma.membership.findFirst.mockResolvedValue(null);
       prisma.membership.create.mockResolvedValue({
         id: 'membership-1',
-        role: 'MEMBER',
+        role: 'MEMBER'
       });
       prisma.invite.update.mockResolvedValue({
         id: 'invite-1',
         acceptedAt: new Date(),
-        acceptedById: 'user-1',
+        acceptedById: 'user-1'
       });
 
       await service.acceptInvitation('accept-token', 'user-1');
@@ -147,8 +150,7 @@ describe('InvitationAcceptanceService.acceptInvitation', () => {
       await expect(
         service.acceptInvitation('accept-token', 'user-1'),
       ).rejects.toMatchObject({
-        code: 'EMAIL_MISMATCH',
-        statusCode: 400,
+        code: 'EMAIL_MISMATCH'
       });
     });
   });
@@ -160,8 +162,7 @@ describe('InvitationAcceptanceService.acceptInvitation', () => {
       await expect(
         service.acceptInvitation('invalid-token', 'user-1'),
       ).rejects.toMatchObject({
-        code: 'INVITATION_NOT_FOUND',
-        statusCode: 404,
+        code: 'INVITATION_NOT_FOUND'
       });
     });
 
@@ -172,8 +173,7 @@ describe('InvitationAcceptanceService.acceptInvitation', () => {
       await expect(
         service.acceptInvitation('accept-token', 'user-1'),
       ).rejects.toMatchObject({
-        code: 'INVITATION_EXPIRED',
-        statusCode: 400,
+        code: 'INVITATION_EXPIRED'
       });
     });
 
@@ -184,8 +184,7 @@ describe('InvitationAcceptanceService.acceptInvitation', () => {
       await expect(
         service.acceptInvitation('accept-token', 'user-1'),
       ).rejects.toMatchObject({
-        code: 'INVITATION_REVOKED',
-        statusCode: 400,
+        code: 'INVITATION_REVOKED'
       });
     });
 
@@ -196,21 +195,21 @@ describe('InvitationAcceptanceService.acceptInvitation', () => {
       await expect(
         service.acceptInvitation('accept-token', 'user-1'),
       ).rejects.toMatchObject({
-        code: 'INVITATION_ALREADY_ACCEPTED',
-        statusCode: 400,
+        code: 'INVITATION_ALREADY_ACCEPTED'
       });
     });
   });
 
   describe('existing membership', () => {
-    it('returns existing membership without creating new one', async () => {
+    it('consumes the invitation while preserving an existing membership', async () => {
+      prisma.invite.update.mockResolvedValue({ id: 'invite-1' });
       const invite = makeInvite();
       const user = makeUser();
       prisma.invite.findUnique.mockResolvedValueOnce(invite).mockResolvedValueOnce(invite);
       prisma.user.findUnique.mockResolvedValue(user);
       prisma.membership.findFirst.mockResolvedValue({
         id: 'membership-existing',
-        role: 'OWNER',
+        role: 'OWNER'
       });
 
       const result = await service.acceptInvitation('accept-token', 'user-1');
@@ -218,10 +217,10 @@ describe('InvitationAcceptanceService.acceptInvitation', () => {
       expect(result).toEqual({
         brandId: 'brand-1',
         membershipId: 'membership-existing',
-        role: 'OWNER',
+        role: 'OWNER'
       });
       expect(prisma.membership.create).not.toHaveBeenCalled();
-      expect(prisma.invite.update).not.toHaveBeenCalled();
+      expect(prisma.invite.update).toHaveBeenCalledOnce();
     });
   });
 
@@ -244,8 +243,7 @@ describe('InvitationAcceptanceService.acceptInvitation', () => {
       await expect(
         service.acceptInvitation('accept-token', 'user-1'),
       ).rejects.toMatchObject({
-        code: 'SEAT_LIMIT_REACHED',
-        statusCode: 409,
+        code: 'SEAT_LIMIT_REACHED'
       });
     });
   });
@@ -260,8 +258,7 @@ describe('InvitationAcceptanceService.acceptInvitation', () => {
       await expect(
         service.acceptInvitation('accept-token', 'user-1'),
       ).rejects.toMatchObject({
-        code: 'EMAIL_MISMATCH',
-        statusCode: 400,
+        code: 'EMAIL_MISMATCH'
       });
     });
 
@@ -274,8 +271,7 @@ describe('InvitationAcceptanceService.acceptInvitation', () => {
       await expect(
         service.acceptInvitation('accept-token', 'user-1'),
       ).rejects.toMatchObject({
-        code: 'EMAIL_MISMATCH',
-        statusCode: 400,
+        code: 'EMAIL_MISMATCH'
       });
     });
 
@@ -288,8 +284,7 @@ describe('InvitationAcceptanceService.acceptInvitation', () => {
       await expect(
         service.acceptInvitation('accept-token', 'user-1'),
       ).rejects.toMatchObject({
-        code: 'EMAIL_MISMATCH',
-        statusCode: 400,
+        code: 'EMAIL_MISMATCH'
       });
     });
   });
@@ -303,17 +298,17 @@ describe('InvitationAcceptanceService.acceptInvitation', () => {
       prisma.membership.findFirst.mockResolvedValue(null);
       prisma.membership.create.mockResolvedValueOnce({
         id: 'membership-1',
-        role: 'MEMBER',
+        role: 'MEMBER'
       });
       prisma.membership.create.mockResolvedValueOnce({
         id: 'membership-2',
-        role: 'MEMBER',
+        role: 'MEMBER'
       });
       // First update succeeds, second fails (invitation already accepted)
       prisma.invite.update.mockResolvedValueOnce({
         id: 'invite-1',
         acceptedAt: new Date(),
-        acceptedById: 'user-1',
+        acceptedById: 'user-1'
       });
       prisma.invite.update.mockResolvedValueOnce(null);
 

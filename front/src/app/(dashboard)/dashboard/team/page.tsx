@@ -59,10 +59,6 @@ function isPendingInvitation(inv: TeamInvitation) {
   );
 }
 
-function isOwnerOrManager(role: string | undefined) {
-  return role === "OWNER" || role === "MANAGER";
-}
-
 export default function TeamPage() {
   const { data: user } = useCurrentUser();
 
@@ -72,7 +68,7 @@ export default function TeamPage() {
   const brandId = activeBrand?.brandId || "";
   const userRole = activeBrand?.role;
 
-  const canManageInvitations = isOwnerOrManager(userRole);
+  const canManageInvitations = userRole === "OWNER";
 
   const {
     data: membersResponse,

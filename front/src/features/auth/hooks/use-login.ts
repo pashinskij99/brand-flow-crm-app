@@ -8,9 +8,10 @@ export function useLoginForm() {
   const router = useRouter();
   const mutation = useLogin();
 
-  const login = async (data: LoginRequest) => {
+  const login = async (data: LoginRequest, onAuthenticated?: () => void) => {
     await mutation.mutateAsync(data);
-    router.push("/dashboard");
+    if (onAuthenticated) onAuthenticated();
+    else router.push("/dashboard");
   };
 
   return {

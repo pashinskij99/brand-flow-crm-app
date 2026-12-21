@@ -148,6 +148,8 @@ export interface InvitationAcceptanceResponse {
   role: string;
 }
 
+import { HttpException } from '@nestjs/common';
+
 export type InvitationAcceptanceErrorCode =
   | 'INVITATION_NOT_FOUND'
   | 'INVITATION_EXPIRED'
@@ -156,14 +158,12 @@ export type InvitationAcceptanceErrorCode =
   | 'EMAIL_MISMATCH'
   | 'SEAT_LIMIT_REACHED';
 
-export class InvitationAcceptanceError extends Error {
+export class InvitationAcceptanceError extends HttpException {
   readonly code: InvitationAcceptanceErrorCode;
-  readonly statusCode: number;
 
   constructor(code: InvitationAcceptanceErrorCode, message: string, statusCode: number) {
-    super(message);
+    super(message, statusCode);
     this.code = code;
-    this.statusCode = statusCode;
     this.name = 'InvitationAcceptanceError';
   }
 }
