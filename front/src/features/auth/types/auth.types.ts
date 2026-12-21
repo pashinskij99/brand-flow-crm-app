@@ -44,6 +44,14 @@ export interface MeResponse {
   email: string;
   role: string;
   isEmailVerified: boolean;
+  memberships: BrandMembership[];
+}
+
+export interface BrandMembership {
+  brandId: string;
+  brandName: string;
+  brandSlug: string;
+  role: 'OWNER' | 'MANAGER' | 'MEMBER';
 }
 
 // Invitation preview types
@@ -154,4 +162,89 @@ export interface RegisterInvitationRequest {
   firstName: string;
   lastName: string;
   password: string;
+}
+
+// Team management types
+export interface TeamMember {
+  id: string;
+  userId: string;
+  brandId: string;
+  role: 'OWNER' | 'MANAGER' | 'MEMBER';
+  email: string;
+  firstName: string;
+  lastName: string;
+  status: string;
+  emailVerifiedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface TeamInvitation {
+  id: string;
+  brandId: string;
+  email: string;
+  role: 'OWNER' | 'MANAGER' | 'MEMBER';
+  tokenHash: string;
+  invitedById: string;
+  acceptedById: string | null;
+  expiresAt: Date;
+  acceptedAt: Date | null;
+  revokedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+  invitedBy: {
+    id: string;
+    email: string;
+  };
+}
+
+export interface CreateInvitationRequest {
+  email: string;
+  role: 'MANAGER' | 'MEMBER';
+}
+
+export interface CreateInvitationResponse {
+  id: string;
+  email: string;
+  role: string;
+  status: string;
+  createdAt: Date;
+  expiresAt: Date;
+  invitedBy: {
+    id: string;
+    email: string;
+  };
+}
+
+export interface ResendInvitationRequest {
+  invitationId: string;
+}
+
+export interface ResendInvitationResponse {
+  id: string;
+  email: string;
+  role: string;
+  status: string;
+  expiresAt: Date;
+}
+
+export interface RevokeInvitationRequest {
+  invitationId: string;
+}
+
+export interface RevokeInvitationResponse {
+  id: string;
+  email: string;
+  role: string;
+  status: string;
+  revokedAt: Date;
+}
+
+export interface SubscriptionInfo {
+  userId: string;
+  brandId: string;
+  seatLimit: number;
+  usedSeats: number;
+  availableSeats: number;
+  isUnlimited: boolean;
 }

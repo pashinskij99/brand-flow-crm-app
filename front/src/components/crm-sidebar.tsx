@@ -55,6 +55,11 @@ const NAV_ITEMS = [
     icon: PackageCheck,
   },
   {
+    title: "Team",
+    url: "/dashboard/team",
+    icon: Users,
+  },
+  {
     title: "Settings",
     url: "/dashboard/settings",
     icon: Settings,
