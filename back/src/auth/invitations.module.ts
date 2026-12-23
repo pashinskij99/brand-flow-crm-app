@@ -4,6 +4,8 @@ import { InvitationsController } from './invitations.controller.js';
 import { InvitationsPreviewController } from './invitations-preview.controller.js';
 import { InvitationsAcceptController } from './invitations-accept.controller.js';
 import { InvitationsRegisterController } from './invitations-register.controller.js';
+import { TeamController } from './team.controller.js';
+import { TeamService } from './services/team.service.js';
 import { InvitationService } from './services/invitation.service.js';
 import { InvitationAcceptanceService } from './services/invitation-acceptance.service.js';
 import { InvitationRegistrationService } from './services/invitation-registration.service.js';
@@ -38,12 +40,14 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
     InvitationsPreviewController,
     InvitationsAcceptController,
     InvitationsRegisterController,
+    TeamController,
   ],
   providers: [
     InvitationService,
     InvitationAcceptanceService,
     InvitationRegistrationService,
     SubscriptionService,
+    TeamService,
     HashService,
     EmailService,
     SessionService,

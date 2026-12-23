@@ -1,32 +1,25 @@
-import { RegisterForm } from '@/features/auth/components/register-form';
+import { RegisterForm } from "@/features/auth/components/register-form";
+import { Layers } from "lucide-react";
 
 export default function RegisterPage() {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-zinc-50 px-4">
-      <div className="w-full max-w-md">
-        <div className="mx-auto mb-8 flex max-w-[100px] items-center justify-center rounded-full bg-primary p-2 text-primary-foreground">
-          <svg
-            className="h-8 w-8"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10" />
-          </svg>
+    <div className="flex min-h-screen items-center justify-center bg-zinc-50 px-4 py-10">
+      <div className="flex w-full max-w-[448px] flex-col gap-4">
+        <div className="flex items-center justify-center gap-2.5">
+          <div className="flex size-[34px] items-center justify-center rounded-[10px] bg-primary text-primary-foreground">
+            <Layers className="size-5" />
+          </div>
+          <span className="text-xl font-bold text-foreground">BrandFlow</span>
         </div>
-        <h2 className="mb-4 text-2xl font-bold text-foreground text-balance">
-          Create your BrandFlow account
-        </h2>
-        <RegisterForm />
-        <p className="mt-6 text-sm text-muted-foreground">
-          Already have an account?{' '}
-          <a href="/auth/login" className="text-primary hover:underline">
-            Sign in
-          </a>
-        </p>
+        <div className="rounded-[14px] border border-border bg-card px-[29px] py-[29px] shadow-xs">
+          <h1 className="text-2xl font-semibold text-foreground">
+            Створіть акаунт
+          </h1>
+          <p className="mt-1.5 mb-6 text-sm text-muted-foreground">
+            Зареєструйте свій бренд у BrandFlow.
+          </p>
+          <RegisterForm />
+        </div>
       </div>
     </div>
   );

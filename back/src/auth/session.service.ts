@@ -68,6 +68,15 @@ export class SessionService {
 
     const user = await this.prisma.user.findUnique({
       where: { id: session.userId },
+      include: {
+        memberships: {
+          select: {
+            brandId: true,
+            role: true,
+            brand: { select: { name: true, slug: true } },
+          },
+        },
+      },
     });
 
     if (!user) {

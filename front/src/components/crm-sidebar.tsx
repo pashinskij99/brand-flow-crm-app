@@ -3,7 +3,8 @@
 import * as React from "react";
 import { useCurrentUser } from "@/features/auth/api/auth.queries";
 import { useLogout } from "@/features/auth/api/auth.queries";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Sidebar,
   SidebarContent,
@@ -56,7 +57,7 @@ const NAV_ITEMS = [
   },
   {
     title: "Team",
-    url: "/dashboard/team",
+    url: "/dashboard/settings/team",
     icon: Users,
   },
   {
@@ -70,6 +71,13 @@ export function CRMSidebar() {
   const { data: user } = useCurrentUser();
   const { mutate: logout, isPending: isLoggingOut } = useLogout();
   const router = useRouter();
+  const pathname = usePathname();
+
+  // Exact segment-boundary match: "/dashboard" must not mark
+  // "/dashboard-2" active, and "/dashboard/settings" must not mark
+  // "/dashboard/settings/team" active.
+  const isActive = (url: string) =>
+    pathname === url || pathname.startsWith(`${url}/`);
 
   const handleLogout = async () => {
     try {
@@ -81,7 +89,7 @@ export function CRMSidebar() {
   };
 
   return (
-    <SidebarProvider>
+    <SidebarProvider className="w-auto flex-none">
       <Sidebar className="w-[16rem]">
         <SidebarContent>
           <SidebarHeader className="px-4">
@@ -95,14 +103,25 @@ export function CRMSidebar() {
           <SidebarSeparator className="mx-4" />
           <SidebarMenu>
             <SidebarGroup>
-              {NAV_ITEMS.map((item) => (
-                <SidebarMenuItem key={item.title}>
-                  <a href={item.url} className="flex items-center gap-3">
-                    <item.icon className="h-4 w-4" />
-                    {item.title}
-                  </a>
-                </SidebarMenuItem>
-              ))}
+              {NAV_ITEMS.map((item) => {
+                const active = isActive(item.url);
+                return (
+                  <SidebarMenuItem key={item.title}>
+                    <Link
+                      className={`flex items-center gap-3 rounded-md px-2 py-1.5 ${
+                        active
+                          ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
+                          : "text-sidebar-foreground hover:bg-sidebar-accent/50"
+                      }`}
+                      href={item.url}
+                      aria-current={active ? "page" : undefined}
+                    >
+                      <item.icon className="h-4 w-4" />
+                      {item.title}
+                    </Link>
+                  </SidebarMenuItem>
+                );
+              })}
             </SidebarGroup>
           </SidebarMenu>
           <SidebarSeparator className="mx-4" />

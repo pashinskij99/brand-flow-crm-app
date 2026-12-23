@@ -7,7 +7,7 @@ export const metadata = {
 
 export default function VerifyEmailPage() {
   return (
-    <Suspense fallback={<div>Verifying…</div>}>
+    <Suspense fallback={<div>Перевіряємо…</div>}>
       <VerifyEmailClient />
     </Suspense>
   );

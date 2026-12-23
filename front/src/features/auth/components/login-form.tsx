@@ -1,27 +1,33 @@
 "use client";
 
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useRouter } from "next/navigation";
 import { useLoginForm } from "../hooks/use-login";
 import { useCsrfToken } from "../api/auth.queries";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "@/components/ui/input-group";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { Separator } from "@/components/ui/separator";
-import { Mail, AlertCircle } from "lucide-react";
-import { Input } from "@/components/ui/input";
+import { ArrowUpRight, Eye, EyeOff, Mail } from "lucide-react";
 
 const LoginFormSchema = z.object({
-  email: z.string().email("Invalid email address").trim().toLowerCase(),
-  password: z.string().min(1, "Password is required"),
+  email: z.string().email("Некоректна електронна пошта").trim().toLowerCase(),
+  password: z.string().min(1, "Пароль обов’язковий"),
+  remember: z.boolean(),
 });
 
 type LoginFormValues = z.infer<typeof LoginFormSchema>;
@@ -29,124 +35,143 @@ type LoginFormValues = z.infer<typeof LoginFormSchema>;
 export function LoginForm({ onAuthenticated }: { onAuthenticated?: () => void } = {}) {
   const { login, isPending, error } = useLoginForm();
   const router = useRouter();
-  const { data: csrfToken, isLoading: csrfLoading } = useCsrfToken();
+  const { isLoading: csrfLoading } = useCsrfToken();
 
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(LoginFormSchema),
     defaultValues: {
       email: "",
       password: "",
+      remember: true,
     },
   });
 
+  const [showPassword, setShowPassword] = useState(false);
+
   const onSubmit = async (data: LoginFormValues) => {
     try {
-      await login(data, onAuthenticated);
+      await login({ email: data.email, password: data.password }, onAuthenticated);
     } catch {
       // Error is handled by the hook and displayed via form error
     }
   };
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-2xl font-bold text-foreground">
-            Sign in to BrandFlow
-          </CardTitle>
-          <CardDescription>
-            Enter your credentials to access your account
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          <div className="space-y-2">
-            <label
-              htmlFor="email"
-              className="block text-sm font-medium text-foreground"
-            >
-              Email address
-            </label>
-            <input
+    <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-6">
+      <FieldGroup>
+        <Field data-invalid={!!form.formState.errors.email}>
+          <FieldLabel htmlFor="email">Email</FieldLabel>
+          <InputGroup className="h-[41px] rounded-lg bg-card">
+            <InputGroupInput
+              className="px-3 text-sm"
               id="email"
               type="email"
-              placeholder="name@company.com"
+              placeholder="olena@example.com"
               autoComplete="email"
               required
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+              disabled={isPending || csrfLoading}
+              aria-invalid={!!form.formState.errors.email}
               {...form.register("email")}
             />
-            {form.formState.errors.email && (
-              <p className="text-sm text-destructive">
-                {form.formState.errors.email.message}
-              </p>
-            )}
-          </div>
-          <div className="space-y-2">
-            <label
-              htmlFor="password"
-              className="block text-sm font-medium text-foreground"
-            >
-              Password
-            </label>
-            <input
+            <InputGroupAddon align="inline-end">
+              <Mail className="size-[17px]" />
+            </InputGroupAddon>
+          </InputGroup>
+          <FieldError errors={[form.formState.errors.email]} />
+        </Field>
+
+        <Field data-invalid={!!form.formState.errors.password}>
+          <FieldLabel htmlFor="password">Пароль</FieldLabel>
+          <InputGroup className="h-[41px] rounded-lg bg-card">
+            <InputGroupInput
+              className="px-3 text-sm"
               id="password"
-              type="password"
-              placeholder="••••••••"
+              type={showPassword ? "text" : "password"}
+              placeholder="••••••••••••"
               autoComplete="current-password"
               required
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+              disabled={isPending || csrfLoading}
+              aria-invalid={!!form.formState.errors.password}
               {...form.register("password")}
             />
-            {form.formState.errors.password && (
-              <p className="text-sm text-destructive">
-                {form.formState.errors.password.message}
-              </p>
-            )}
-          </div>
-          {error && (
-            <div className="flex items-center gap-2 text-sm text-destructive">
-              <AlertCircle className="h-4 w-4" />
-              {error instanceof Error ? error.message : "Login failed"}
-            </div>
-          )}
-        </CardContent>
-        <CardFooter>
-          <Button
-            type="submit"
-            className="w-full"
-            disabled={isPending || csrfLoading}
-          >
-            {isPending ? "Signing in..." : "Sign in"}
-          </Button>
-        </CardFooter>
-      </Card>
+            <InputGroupAddon align="inline-end">
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? "Приховати пароль" : "Показати пароль"}
+                className="text-muted-foreground hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
+                disabled={isPending || csrfLoading}
+              >
+                {showPassword ? <EyeOff className="size-[17px]" /> : <Eye className="size-[17px]" />}
+              </button>
+            </InputGroupAddon>
+          </InputGroup>
+          <FieldError errors={[form.formState.errors.password]} />
+        </Field>
+      </FieldGroup>
 
-      <div className="relative">
-        <Separator>Or continue with</Separator>
+      <div className="flex items-center justify-between">
+        <label
+          htmlFor="remember"
+          className="flex cursor-pointer items-center gap-2 text-sm font-normal text-foreground"
+        >
+          <Checkbox
+            id="remember"
+            checked={form.watch("remember")}
+            onCheckedChange={(checked) =>
+              form.setValue("remember", checked === true)
+            }
+            disabled={isPending || csrfLoading}
+          />
+          Запам’ятати мене
+        </label>
+        <button
+          type="button"
+          onClick={() => router.push("/auth/forgot-password")}
+          className="text-sm font-medium text-primary hover:underline disabled:pointer-events-none disabled:opacity-50"
+          disabled={isPending || csrfLoading}
+        >
+          Забули пароль?
+        </button>
       </div>
 
+      {error && (
+        <Alert variant="destructive">
+          <AlertTitle>Помилка входу</AlertTitle>
+          <AlertDescription>
+            {error instanceof Error ? error.message : "Не вдалося увійти. Спробуйте ще раз."}
+          </AlertDescription>
+        </Alert>
+      )}
+
       <Button
+        type="submit"
+        size="lg"
+        className="h-11 w-full rounded-lg text-sm"
+        disabled={isPending || csrfLoading || !form.formState.isValid}
+      >
+        {isPending ? "Увійдемо…" : "Увійти"}
+      </Button>
+
+      <Separator />
+
+      <Button
+        type="button"
         variant="outline"
-        className="w-full"
+        size="lg"
+        className="h-11 w-full rounded-lg text-sm"
         onClick={() => {
-          window.location.href = "/api/auth/google";
+          router.push("/api/auth/google");
         }}
         disabled={csrfLoading}
       >
-        <Mail className="h-4 w-4 mr-2" />
-        Sign in with Google
+        <ArrowUpRight data-icon="inline-start" />
+        Увійти через Google
       </Button>
 
-      <p className="text-sm text-muted-foreground text-center">
-        Don&apos;t have an account?{" "}
-        <a href="/auth/register" className="text-primary font-medium hover:underline">
-          Create an account
-        </a>
-      </p>
-      <p className="text-sm text-muted-foreground text-center">
-        Forgot your password?{' '}
-        <a href="/auth/forgot-password" className="text-primary font-medium hover:underline">
-          Reset password
+      <p className="text-center text-sm font-semibold text-primary">
+        <a href="/auth/register" className="hover:underline">
+          Створити акаунт
         </a>
       </p>
     </form>

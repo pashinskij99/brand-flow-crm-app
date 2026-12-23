@@ -10,6 +10,7 @@ vi.mock('next/navigation', () => ({
     refresh: vi.fn(),
   }),
   useSearchParams: () => new URLSearchParams(),
+  useParams: () => ({ token: 'test-invite-token' }),
 }));
 
 vi.mock('sonner', () => ({

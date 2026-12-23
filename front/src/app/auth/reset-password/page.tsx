@@ -1,36 +1,186 @@
-import { ResetPasswordForm } from '@/features/auth/components/reset-password-form';
-import { Suspense } from 'react';
+'use client';
+
+import { useState, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { z } from 'zod';
+import { AuthShell } from '@/features/auth/components/auth-shell';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
+import { Eye, EyeOff, Mail } from 'lucide-react';
+import { authApi } from '@/features/auth/api/auth.api';
+
+export const dynamic = 'force-dynamic';
+
+const ResetPasswordSchema = z
+  .object({
+    token: z.string().min(1, 'Токен обов’язковий'),
+    newPassword: z
+      .string()
+      .min(10, 'Пароль має містити принаймні 10 символів')
+      .regex(
+        /(?=.*[a-z])/,
+        'Пароль має містити принаймні одну малу літеру',
+      )
+      .regex(
+        /(?=.*[A-Z])/,
+        'Пароль має містити принаймні одну велику літеру',
+      )
+      .regex(
+        /(?=.*\d)/,
+        'Пароль має містити принаймні одну цифру',
+      )
+      .regex(
+        /(?=.*[!@#$%^&*(),.?":{}|<>])/,
+        'Пароль має містити принаймні один спеціальний символ',
+      ),
+    confirmPassword: z.string().min(1, 'Підтвердьте пароль'),
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    message: 'Паролі не співпадають',
+    path: ['confirmPassword'],
+  });
+
+type ResetPasswordFormValues = z.infer<typeof ResetPasswordSchema>;
 
 export default function ResetPasswordPage() {
   return (
-    <Suspense fallback={<div>Loading...</div>}>
-      <div className="flex min-h-screen flex-col items-center justify-center bg-zinc-50 px-4">
-        <div className="w-full max-w-md">
-          <div className="mx-auto mb-8 flex max-w-[100px] items-center justify-center rounded-full bg-primary p-2 text-primary-foreground">
-            <svg
-              className="h-8 w-8"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10" />
-            </svg>
-          </div>
-          <h2 className="mb-4 text-2xl font-bold text-foreground text-balance">
-            Reset Password
-          </h2>
-          <ResetPasswordForm />
-          <p className="mt-6 text-sm text-muted-foreground text-center">
-            Remember your password?{' '}
-            <a href="/auth/login" className="text-primary font-medium hover:underline">
-              Sign in
-            </a>
+    <Suspense fallback={<div>Завантаження…</div>}>
+      <ResetPasswordClient />
+    </Suspense>
+  );
+}
+
+function ResetPasswordClient() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const token = searchParams.get('token') ?? '';
+
+  const [isPending, setIsPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const onSubmit = async (data: ResetPasswordFormValues) => {
+    setError(null);
+    setIsPending(true);
+    try {
+      await authApi.resetPassword({
+        token: data.token,
+        newPassword: data.newPassword,
+      });
+      router.push('/auth/login?reset=success');
+    } catch (err) {
+      const message =
+        err && typeof err === 'object' && 'response' in err
+          ? (err as { response?: { data?: { message?: string } } }).response
+              ?.data?.message
+          : 'Не вдалося оновити пароль. Спробуйте ще раз.';
+      setError(message ?? 'Не вдалося оновити пароль. Спробуйте ще раз.');
+    } finally {
+      setIsPending(false);
+    }
+  };
+
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
+  return (
+    <AuthShell
+      title="Новий пароль"
+      description="Створіть новий пароль для свого облікового запису"
+    >
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          const formData = new FormData(e.currentTarget);
+          const newPassword = formData.get('newPassword') as string;
+          const confirmPassword = formData.get('confirmPassword') as string;
+          onSubmit({ token, newPassword, confirmPassword });
+        }}
+        className="space-y-6"
+      >
+        <input type="hidden" name="token" value={token} />
+
+        <div className="space-y-2">
+          <Label htmlFor="newPassword">Новий пароль</Label>
+          <Input
+            id="newPassword"
+            type={showPassword ? 'text' : 'password'}
+            placeholder="••••••••"
+            autoComplete="new-password"
+            required
+            disabled={isPending}
+            name="newPassword"
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword((prev) => !prev)}
+            aria-label={showPassword ? 'Приховати пароль' : 'Показати пароль'}
+            className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
+            disabled={isPending}
+          >
+            {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+          </button>
+          <p className="text-xs text-muted-foreground">
+            Пароль має містити принаймні 10 символів, велику і малу літери,
+            цифру та спеціальний символ.
           </p>
         </div>
-      </div>
-    </Suspense>
+
+        <div className="space-y-2">
+          <Label htmlFor="confirmPassword">Підтвердити пароль</Label>
+          <Input
+            id="confirmPassword"
+            type={showConfirmPassword ? 'text' : 'password'}
+            placeholder="••••••••"
+            autoComplete="new-password"
+            required
+            disabled={isPending}
+            name="confirmPassword"
+          />
+          <button
+            type="button"
+            onClick={() => setShowConfirmPassword((prev) => !prev)}
+            aria-label={
+              showConfirmPassword
+                ? 'Приховати пароль'
+                : 'Показати пароль'
+            }
+            className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
+            disabled={isPending}
+          >
+            {showConfirmPassword ? (
+              <EyeOff className="h-4 w-4" />
+            ) : (
+              <Eye className="h-4 w-4" />
+            )}
+          </button>
+        </div>
+
+        {error && (
+          <Alert variant="destructive">
+            <AlertTitle>Помилка</AlertTitle>
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+
+        <Button type="submit" className="w-full" disabled={isPending}>
+          {isPending ? 'Зберігаємо…' : 'Зберегти пароль'}
+        </Button>
+      </form>
+
+      <p className="text-sm text-muted-foreground text-center">
+        Не отримали листа?{' '}
+        <a href="/auth/forgot-password" className="text-primary font-medium hover:underline">
+          Надішліть посилання ще раз
+        </a>
+      </p>
+      <p className="text-sm text-muted-foreground text-center">
+        Пам’ятаєте пароль?{' '}
+        <a href="/auth/login" className="text-primary font-medium hover:underline">
+          Увійти
+        </a>
+      </p>
+    </AuthShell>
   );
 }

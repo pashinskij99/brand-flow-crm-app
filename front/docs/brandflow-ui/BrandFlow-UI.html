@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BrandFlow · Макети інтерфейсу</title><style>
+
+:root {
+  --radius: 0.625rem;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.148 0.004 228.8);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.148 0.004 228.8);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.148 0.004 228.8);
+  --primary: oklch(0.508 0.118 165.612);
+  --primary-foreground: oklch(0.979 0.021 166.113);
+  --secondary: oklch(0.967 0.001 286.375);
+  --secondary-foreground: oklch(0.21 0.006 285.885);
+  --muted: oklch(0.963 0.002 197.1);
+  --muted-foreground: oklch(0.56 0.021 213.5);
+  --accent: oklch(0.963 0.002 197.1);
+  --accent-foreground: oklch(0.218 0.008 223.9);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.925 0.005 214.3);
+  --input: oklch(0.925 0.005 214.3);
+  --ring: oklch(0.723 0.014 214.4);
+  --chart-1: oklch(0.872 0.007 219.6);
+  --chart-2: oklch(0.56 0.021 213.5);
+  --chart-3: oklch(0.45 0.017 213.2);
+  --chart-4: oklch(0.378 0.015 216);
+  --chart-5: oklch(0.275 0.011 216.9);
+  --sidebar: oklch(0.987 0.002 197.1);
+  --sidebar-foreground: oklch(0.148 0.004 228.8);
+  --sidebar-primary: oklch(0.596 0.145 163.225);
+  --sidebar-primary-foreground: oklch(0.979 0.021 166.113);
+  --sidebar-accent: oklch(0.963 0.002 197.1);
+  --sidebar-accent-foreground: oklch(0.218 0.008 223.9);
+  --sidebar-border: oklch(0.925 0.005 214.3);
+  --sidebar-ring: oklch(0.723 0.014 214.4);
+}
+
+.dark {
+  --background: oklch(0.148 0.004 228.8);
+  --foreground: oklch(0.987 0.002 197.1);
+  --card: oklch(0.218 0.008 223.9);
+  --card-foreground: oklch(0.987 0.002 197.1);
+  --popover: oklch(0.218 0.008 223.9);
+  --popover-foreground: oklch(0.987 0.002 197.1);
+  --primary: oklch(0.432 0.095 166.913);
+  --primary-foreground: oklch(0.979 0.021 166.113);
+  --secondary: oklch(0.274 0.006 286.033);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.275 0.011 216.9);
+  --muted-foreground: oklch(0.723 0.014 214.4);
+  --accent: oklch(0.275 0.011 216.9);
+  --accent-foreground: oklch(0.987 0.002 197.1);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.56 0.021 213.5);
+  --chart-1: oklch(0.872 0.007 219.6);
+  --chart-2: oklch(0.56 0.021 213.5);
+  --chart-3: oklch(0.45 0.017 213.2);
+  --chart-4: oklch(0.378 0.015 216);
+  --chart-5: oklch(0.275 0.011 216.9);
+  --sidebar: oklch(0.218 0.008 223.9);
+  --sidebar-foreground: oklch(0.987 0.002 197.1);
+  --sidebar-primary: oklch(0.696 0.17 162.48);
+  --sidebar-primary-foreground: oklch(0.262 0.051 172.552);
+  --sidebar-accent: oklch(0.275 0.011 216.9);
+  --sidebar-accent-foreground: oklch(0.987 0.002 197.1);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.56 0.021 213.5);
+}
+*{box-sizing:border-box}html{--soft:color-mix(in srgb,var(--foreground) 66%,var(--background));--stroke:color-mix(in srgb,var(--foreground) 12%,var(--card));--brand:var(--primary);--tint:color-mix(in srgb,var(--brand) 8%,var(--card));--edge:color-mix(in srgb,var(--foreground) 50%,var(--card));color-scheme:light}
+.dark{--brand:var(--sidebar-primary);color-scheme:dark}
+body{margin:0;font:14px/1.45 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;color:var(--foreground);background:var(--muted);height:100dvh;display:flex;flex-direction:column}h1,h2,h3,p{margin:0}h1{font-size:24px;line-height:32px;letter-spacing:-.035em;font-weight:650}h2{font-size:16px;letter-spacing:-.025em;font-weight:600}h3{font-size:14px;font-weight:600}strong,b,th{font-weight:600}svg{width:17px;height:17px;flex:none;vertical-align:middle}small,.small{font-size:12px;color:var(--soft);line-height:1.45}small{display:block}button,select,input{font:inherit;letter-spacing:inherit;color:inherit;background:var(--card);border-radius:8px;border:1px solid var(--stroke);padding:0 12px;min-height:36px;max-width:100%}button,select{cursor:pointer;font-weight:500}button,.inline,.line,.between,.navitem,.brand,.toolbar{display:flex;align-items:center;gap:8px}button{justify-content:center;line-height:1.25;font-size:13px;transition:background .15s}button:hover:not(:disabled){background:var(--accent)}button:disabled{opacity:.55;cursor:default}button:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-visible,summary:focus-visible{outline:2px solid var(--foreground);outline-offset:2px}button.primary{background:var(--primary);color:var(--primary-foreground);border-color:transparent;padding:0 15px;font-weight:600;min-height:38px}button.primary:hover:not(:disabled){background:color-mix(in srgb,var(--primary),black 12%)}button.quiet{background:transparent;border-color:transparent}button.warn{color:var(--destructive);border-color:var(--destructive)}.square{min-width:36px;padding:0}.line,.between{gap:12px}.between{justify-content:space-between}.wrap{flex-wrap:wrap}.stack{display:grid;gap:16px}.sub{color:var(--soft);font-size:13px}.right{text-align:right}.num{font-variant-numeric:tabular-nums;white-space:nowrap}.clip{min-width:0;overflow-wrap:anywhere}.wide{width:100%}.push{margin-left:auto}.toolbar{flex:none;min-height:48px;padding:6px 14px;background:#1c2528;color:#f5f8fa;justify-content:center;flex-wrap:wrap;gap:7px;border-bottom:1px solid #3a4549}.tools{display:flex;align-items:center;gap:6px}.toolbar select,.toolbar button{padding:0 10px;background:#2c393c;color:#f6fafa;min-height:32px;font-size:12px;border-color:#526063;border-radius:7px}.toolbar select{padding-right:3px}.toolbar button:hover:not(:disabled),.toolbar button[aria-pressed=true]{background:#475558}.toolbar .label{font-size:12px;font-weight:600;letter-spacing:.01em;padding-right:5px}.toolbar :focus-visible{outline-color:white}.toolbar .sep{height:20px;width:1px;background:#596667;margin:0 4px}
+#frame{container:layout / inline-size;min-height:0;flex:1;width:100%;background:var(--background);margin-inline:auto;overflow:auto}#frame.phone{width:min(390px,100%);margin-block:12px;border-radius:16px;box-shadow:0 4px 24px #10191e1a}.shell{display:grid;grid-template-columns:224px minmax(0,1fr);min-height:100%}aside{background:var(--sidebar);border-right:1px solid var(--sidebar-border);padding:0 14px 24px;display:flex;flex-direction:column;gap:4px;min-width:0}.brand{height:64px;font-size:19px;font-weight:700;letter-spacing:-.8px;gap:10px;margin:0 8px 14px}.brandmark{background:var(--primary);color:var(--primary-foreground);display:grid;place-items:center;width:30px;height:30px;border-radius:9px}.brandmark svg{width:19px;height:19px}.navitem{min-height:38px;background:transparent;border:0;width:100%;justify-content:flex-start;padding:0 12px;gap:12px;font-size:14px;color:var(--soft);font-weight:500;border-radius:8px}.navitem[aria-current=page],.navitem.active{background:var(--tint);color:var(--brand);font-weight:600}.navitem .counter{margin-left:auto;font-size:12px;font-variant-numeric:tabular-nums}.rule{height:1px;background:var(--border);margin:14px 0}.crumb{min-height:56px;padding:0 32px;border-bottom:1px solid var(--stroke);font-size:13px}.crumb svg{width:15px;color:var(--soft)}.account{display:flex;gap:10px;align-items:center}.avat{width:35px;height:35px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--muted);color:var(--soft);font-size:12px;font-weight:600;letter-spacing:-.02em}.self{background:var(--tint);color:var(--brand)}.content{padding:30px 32px 56px;margin:auto;width:100%;max-width:1216px;min-width:0}.pghead{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin:0 0 28px;flex-wrap:wrap}.pghead h1+p{margin-top:5px}.pghead .primary{margin-top:1px}.section{margin-top:28px}.section h2{display:flex;gap:9px;align-items:center;margin-bottom:12px}.count{display:inline-flex;align-items:center;justify-content:center;font-weight:500;border-radius:6px;color:var(--soft);background:var(--muted);min-width:22px;padding:1px 6px;font-size:12px;letter-spacing:0}.surface{border:1px solid var(--stroke);border-radius:var(--radius);background:var(--card);min-width:0}.rows>div+div,tbody tr+tr{border-top:1px solid var(--stroke)}table{border-collapse:collapse;width:100%;table-layout:fixed;text-align:left;border-spacing:0}th,td{padding:12px 16px;vertical-align:middle;overflow-wrap:anywhere}th{font-size:12px;line-height:16px;background:color-mix(in srgb,var(--muted) 68%,var(--card));color:var(--soft);border-bottom:1px solid var(--stroke);font-weight:500;padding-block:10px}th:first-child{border-top-left-radius:var(--radius)}th:last-child{border-top-right-radius:var(--radius)}td{font-size:13px}td strong,.person{font-size:14px;display:block;letter-spacing:-.01em}td small{margin-top:2px}td:last-child.right button{margin-left:auto}tr:hover td{background:color-mix(in srgb,var(--muted) 32%,transparent)}.pill{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:500;color:var(--foreground);border-radius:6px;background:var(--muted);padding:3px 8px;white-space:nowrap}.pill svg,.payment svg{width:14px;height:14px}.good{color:var(--brand)}.pill.good{background:var(--tint)}.payment{display:inline-flex;align-items:center;gap:6px;font-size:13px}.faint{color:var(--soft)}.bad{color:var(--destructive)}.warning{padding:12px 16px;background:var(--card);border:1px solid var(--stroke);border-left:3px solid var(--destructive);border-radius:8px;margin:16px 0}.mobile,.compact,.padnav{display:none}.each{display:grid;gap:10px;padding:14px 16px}.empty{text-align:center;padding:32px 20px;display:grid;gap:8px;justify-items:center}.empty>svg{width:24px;height:24px;color:var(--soft);margin-bottom:4px}.empty button{margin-top:8px}.skeleton{padding:14px 16px;display:grid;gap:6px}.skel{height:12px;border-radius:4px;background:var(--muted);width:42%}.skel:nth-child(2){width:26%}.filters{display:flex;gap:10px;margin-bottom:16px;align-items:center;flex-wrap:wrap}.filters label{display:flex;align-items:center;position:relative;flex:1;min-width:180px;max-width:390px}.filters label svg{position:absolute;left:11px;color:var(--soft)}.filters input{padding-left:36px;width:100%}input,select{border-color:var(--edge);font-size:13px}input::placeholder{color:var(--soft)}.link{border:0;background:none;padding:0;min-height:26px;font-size:14px;text-decoration:underline;text-underline-offset:3px}.board{--columns:4;display:flex;gap:14px;overflow:auto;padding:2px 2px 16px;scroll-snap-type:x proximity}.lane{flex:0 0 calc((100% + 14px) / var(--columns) - 14px);background:color-mix(in srgb,var(--muted),var(--card) 30%);border-radius:10px;padding:10px;min-height:380px;scroll-snap-align:start}.lane h2{font-size:14px;padding:4px 4px 10px;display:flex;align-items:center;gap:8px}.job{padding:14px;display:grid;gap:12px;margin-bottom:10px}.job .thumb{width:42px;height:46px;display:grid;place-items:center;background:var(--muted);border-radius:7px;flex:none}.thumb svg{width:24px;height:24px}.job .wide svg{width:15px}.entry{min-height:100%;display:grid;place-items:center;padding:24px 16px;background:var(--sidebar)}.entry>div{max-width:420px;width:100%;min-width:0}.entry .brand{margin:auto auto 20px;justify-content:center}.invite{padding:28px}.invite .summary{padding:14px;border-radius:8px;background:var(--muted);display:grid;gap:4px}dialog{color:var(--foreground);border:1px solid var(--stroke);border-radius:14px;padding:24px;background:var(--popover);max-height:calc(100dvh - 40px);width:min(436px,calc(100% - 32px));box-shadow:0 15px 60px #0b202532}body:has(#frame.phone) dialog{max-width:calc(min(100%,390px) - 32px)} dialog::backdrop{background:#0b161c66}dialog h2{font-size:19px}dialog label,.invite label{display:grid;gap:6px;font-size:13px;font-weight:500}dialog button,input,select{min-width:0}dialog input,dialog select,.invite input{width:100%;min-height:40px;font-size:14px}.dlgfoot{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:6px}.block{justify-content:flex-start;width:100%;text-align:left}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#toast{position:fixed;z-index:3;bottom:20px;left:50%;transform:translateX(-50%);background:var(--foreground);color:var(--background);padding:12px 16px;max-width:calc(100% - 24px);width:max-content;box-shadow:0 3px 12px #0002;border-radius:10px;font-size:13px}#toast:empty,[hidden]{display:none!important}
+@container layout (max-width:1360px){.board{--columns:3}}
+@container layout (max-width:1090px){.board{--columns:2}}
+@container layout (min-width:880px) and (max-width:1040px){.board{--columns:3}}
+@container layout (max-width:1040px){.shell{grid-template-columns:minmax(0,1fr)}aside{display:none}.compact{display:flex}.crumb{padding:0 22px}.content{padding:24px}.board{gap:14px}}
+@container layout (max-width:790px){.desktop,.account>div:not(.avat),.crumb .trail{display:none}.mobile{display:block}.padnav{display:flex}.crumb{padding:0 16px;min-height:52px}.content{padding:22px 16px 28px}h1{font-size:20px;line-height:28px}.pghead{margin-bottom:20px;gap:8px}.section{margin-top:22px}.pghead .primary{margin:0;padding:0 11px}.sub{font-size:12px}.pin{position:sticky;bottom:0;background:var(--card);border-top:1px solid var(--stroke);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:5px 2px calc(5px + env(safe-area-inset-bottom));z-index:1}.pin>*{flex-direction:column;gap:3px;align-items:center;justify-content:center;display:flex;font-size:11px;color:var(--soft);background:transparent;border:0;min-height:48px;padding:0}.pin .good{color:var(--brand);font-weight:600}.pin svg{width:20px;height:20px}button,.square,button.primary,select,input{min-height:44px}.square{min-width:44px}.filters label{min-width:100%;max-width:none}.filters select{flex:1}.each{padding:12px}.each .line,.each .between{gap:8px}.each .pill{white-space:normal}.board{display:grid;grid-template-columns:minmax(0,1fr);overflow:visible}.lane{min-height:0}.desktop.inline{display:none}.job{margin:0 0 8px}.invite{padding:22px}.pin .link{min-height:44px}.mobile .link{min-height:44px}.content:has(.board){padding-bottom:24px}}
+@container layout (min-width:791px){.pin{display:none}}
+@container layout (max-width:360px){.content{padding-inline:12px}.pghead .primary{width:100%}.each .between{flex-wrap:wrap}.each .line{flex-wrap:wrap}.each .avat{display:none}.each .clip{max-width:100%}.invite{padding:18px}.pin>*{font-size:10px}.filters .primary{width:100%}}
+@media(max-width:670px){.toolbar .label,.toolbar .sep,#pc,#phone{display:none}.toolbar{gap:5px;padding:6px;justify-content:space-around}.toolbar select{padding-left:6px;max-width:calc((100vw - 104px)/2);min-height:38px}.toolbar button{padding:0 8px;min-height:38px}.toolbar .tools{gap:4px}#toast{bottom:70px}input,select,dialog input,dialog select,.invite input{font-size:16px}.dlgfoot button{min-height:44px}.dlgfoot{display:grid;grid-template-columns:1fr;width:100%}.dlgfoot button:first-child{order:2}dialog{padding:20px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<div class="toolbar" aria-label="Перегляд макетів"><span class="label">Макети BrandFlow</span>
+<select id="page" aria-label="Екран"><option value="team">Команда</option><option value="invite">Запрошення</option><option value="orders">Замовлення</option><option value="production">Виробництво</option></select>
+<select id="state" aria-label="Стан"></select><div class="sep"></div><div class="tools">
+<button id="pc" title="На всю ширину" aria-label="На всю ширину" aria-pressed="true"></button>
+<button id="phone" title="Телефон, 390 px" aria-label="Телефон" aria-pressed="false"></button>
+<button id="theme" title="Змінити тему" aria-label="Темна тема" aria-pressed="false"></button>
+<button id="help" title="Як користуватися" aria-label="Про макети"></button></div></div>
+<div id="frame"></div><dialog aria-labelledby="dlg-title" id="dlg"></dialog><div role="status" id="toast"></div>
+<script>
+const icons = {"arrow-right": "<path d=\"M5 12h14\" /><path d=\"m12 5 7 7-7 7\" />", "chart-no-axes-column": "<path d=\"M5 21v-6\" /><path d=\"M12 21V3\" /><path d=\"M19 21V9\" />", "chevron-left": "<path d=\"m15 18-6-6 6-6\" />", "chevron-right": "<path d=\"m9 18 6-6-6-6\" />", "circle": "<circle cx=\"12\" cy=\"12\" r=\"10\" />", "circle-check": "<circle cx=\"12\" cy=\"12\" r=\"10\" /><path d=\"m16 9-5.5 5.5L8 12\" />", "circle-dashed": "<path d=\"M10.1 2.182a10 10 0 0 1 3.8 0\" /><path d=\"M13.9 21.818a10 10 0 0 1-3.8 0\" /><path d=\"M17.609 3.721a10 10 0 0 1 2.69 2.7\" /><path d=\"M2.182 13.9a10 10 0 0 1 0-3.8\" /><path d=\"M20.279 17.609a10 10 0 0 1-2.7 2.69\" /><path d=\"M21.818 10.1a10 10 0 0 1 0 3.8\" /><path d=\"M3.721 6.391a10 10 0 0 1 2.7-2.69\" /><path d=\"M6.391 20.279a10 10 0 0 1-2.69-2.7\" />", "circle-exclamation-point": "<circle cx=\"12\" cy=\"12\" r=\"10\" /><line x1=\"12\" x2=\"12\" y1=\"8\" y2=\"12\" /><line x1=\"12\" x2=\"12.01\" y1=\"16\" y2=\"16\" />", "circle-question-mark": "<circle cx=\"12\" cy=\"12\" r=\"10\" /><path d=\"M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5\" /><path d=\"M12 17h.01\" />", "clock": "<circle cx=\"12\" cy=\"12\" r=\"10\" /><path d=\"M12 6v6l4 2\" />", "columns-3": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" /><path d=\"M9 3v18\" /><path d=\"M15 3v18\" />", "contact-round": "<path d=\"M16 2v2\" /><path d=\"M17.915 21a6 6 0 1 0-12 0\" /><path d=\"M8 2v2\" /><circle cx=\"12\" cy=\"11\" r=\"4\" /><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\" />", "ellipsis": "<circle cx=\"12\" cy=\"12\" r=\"1\" /><circle cx=\"19\" cy=\"12\" r=\"1\" /><circle cx=\"5\" cy=\"12\" r=\"1\" />", "frame": "<line x1=\"22\" x2=\"2\" y1=\"6\" y2=\"6\" /><line x1=\"22\" x2=\"2\" y1=\"18\" y2=\"18\" /><line x1=\"6\" x2=\"6\" y1=\"2\" y2=\"22\" /><line x1=\"18\" x2=\"18\" y1=\"2\" y2=\"22\" />", "funnel": "<path d=\"M10 20a1 1 0 0 0 .553.895l2 1A1 1 0 0 0 14 21v-7a2 2 0 0 1 .517-1.341L21.74 4.67A1 1 0 0 0 21 3H3a1 1 0 0 0-.742 1.67l7.225 7.989A2 2 0 0 1 10 14z\" />", "house": "<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\" /><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\" />", "inbox": "<polyline points=\"22 12 16 12 14 15 10 15 8 12 2 12\" /><path d=\"M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11\" />", "layers": "<path d=\"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z\" /><path d=\"M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12\" /><path d=\"M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17\" />", "link": "<path d=\"m11 6 1.5-1.5a5 5 0 0 1 8.415 3.51A5 5 0 0 1 19.5 11.5L18 13\" /><path d=\"m13 18-1.5 1.5a5 5 0 0 1-8.415-3.51A5 5 0 0 1 4.5 12.5L6 11\" /><path d=\"m9 15 6-6\" />", "lock-keyhole": "<circle cx=\"12\" cy=\"16\" r=\"1\" /><rect x=\"3\" y=\"10\" width=\"18\" height=\"12\" rx=\"2\" /><path d=\"M7 10V7a5 5 0 0 1 10 0v3\" />", "mail": "<path d=\"m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7\" /><rect x=\"2\" y=\"4\" width=\"20\" height=\"16\" rx=\"2\" />", "menu": "<path d=\"M4 5h16\" /><path d=\"M4 12h16\" /><path d=\"M4 19h16\" />", "message-circle": "<path d=\"M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719\" />", "monitor": "<rect width=\"20\" height=\"14\" x=\"2\" y=\"3\" rx=\"2\" /><line x1=\"8\" x2=\"16\" y1=\"21\" y2=\"21\" /><line x1=\"12\" x2=\"12\" y1=\"17\" y2=\"21\" />", "moon": "<path d=\"M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401\" />", "move": "<path d=\"M12 2v20\" /><path d=\"m15 19-3 3-3-3\" /><path d=\"m19 9 3 3-3 3\" /><path d=\"M2 12h20\" /><path d=\"m5 9-3 3 3 3\" /><path d=\"m9 5 3-3 3 3\" />", "package": "<path d=\"M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z\" /><path d=\"M12 22V12\" /><polyline points=\"3.29 7 12 12 20.71 7\" /><path d=\"m7.5 4.27 9 5.15\" />", "package-check": "<path d=\"M12 22V12\" /><path d=\"m16 17 2 2 4-4\" /><path d=\"M21 11.127V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.729l7 4a2 2 0 0 0 2 .001l1.32-.753\" /><path d=\"M3.29 7 12 12l8.71-5\" /><path d=\"m7.5 4.27 8.997 5.148\" />", "phone": "<path d=\"M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384\" />", "plus": "<path d=\"M5 12h14\" /><path d=\"M12 5v14\" />", "printer": "<path d=\"M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2\" /><path d=\"M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6\" /><rect x=\"6\" y=\"14\" width=\"12\" height=\"8\" rx=\"1\" />", "rotate-ccw": "<path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\" /><path d=\"M3 3v5h5\" />", "scroll": "<path d=\"M19 17V5a2 2 0 0 0-2-2H4\" /><path d=\"M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3\" />", "search": "<path d=\"m21 21-4.34-4.34\" /><circle cx=\"11\" cy=\"11\" r=\"8\" />", "send": "<path d=\"M10.03 15.76a3 3 0 0 0-1.8-1.8l-5.71-2.08a1 1 0 0 1 .1-1.8l17-7a1 1 0 0 1 1.3 1.3l-7 17a1 1 0 0 1-1.86-.04z\" /><path d=\"M20.7 3.3 9.34 14.66\" />", "settings-2": "<path d=\"M14 17H5\" /><path d=\"M19 7h-9\" /><circle cx=\"17\" cy=\"17\" r=\"3\" /><circle cx=\"7\" cy=\"7\" r=\"3\" />", "shirt": "<path d=\"M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23\" />", "shopping-bag": "<path d=\"M16 10a4 4 0 0 1-8 0\" /><path d=\"M3.103 6.034h17.794\" /><path d=\"M3.4 5.467a2 2 0 0 0-.4 1.2V20a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6.667a2 2 0 0 0-.4-1.2l-2-2.667A2 2 0 0 0 17 2H7a2 2 0 0 0-1.6.8z\" />", "smartphone": "<rect x=\"6\" y=\"2\" width=\"12\" height=\"20\" rx=\"2\" ry=\"2\" /><path d=\"M12 18h.01\" />", "split": "<path d=\"M16 3h5v5\" /><path d=\"M8 3H3v5\" /><path d=\"M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3\" /><path d=\"m15 9 6-6\" />", "square": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" />", "sun": "<circle cx=\"12\" cy=\"12\" r=\"4\" /><path d=\"M12 2v2\" /><path d=\"M12 20v2\" /><path d=\"m4.93 4.93 1.41 1.41\" /><path d=\"m17.66 17.66 1.41 1.41\" /><path d=\"M2 12h2\" /><path d=\"M20 12h2\" /><path d=\"m6.34 17.66-1.41 1.41\" /><path d=\"m19.07 4.93-1.41 1.41\" />", "trash": "<path d=\"M10 11v6\" /><path d=\"M14 11v6\" /><path d=\"M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6\" /><path d=\"M3 6h18\" /><path d=\"M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2\" />", "triangle-exclamation-point": "<path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\" /><path d=\"M12 9v4\" /><path d=\"M12 17h.01\" />", "truck": "<path d=\"M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2\" /><path d=\"M15 18H9\" /><path d=\"M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14\" /><circle cx=\"17\" cy=\"18\" r=\"2\" /><circle cx=\"7\" cy=\"18\" r=\"2\" />", "users": "<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\" /><path d=\"M16 3.128a4 4 0 0 1 0 7.744\" /><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\" /><circle cx=\"9\" cy=\"7\" r=\"4\" />", "x": "<path d=\"M18 6 6 18\" /><path d=\"m6 6 12 12\" />"}
+const $=id=>document.getElementById(id)
+const frame=$('frame'),page=$('page'),state=$('state'),dlg=$('dlg')
+function ic(name){return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]}</svg>`}
+const escapeHtml=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const btn=(text,act,cls='',icon='',extra='')=>`<button type="button" class="${cls}" data-act="${act}" ${extra}>${icon?ic(icon):''}${text}</button>`
+const tag=(t,i='clock',cls='')=>`<span class="pill ${cls}">${ic(i)}${t}</span>`
+const brand=`<div class="brand"><span class="brandmark">${ic('layers')}</span>BrandFlow</div>`
+const choices={team:{ok:'З даними',empty:'Без запрошень',limit:'Ліміт місць',loading:'Завантаження',error:'Часткова помилка',denied:'Без доступу'},invite:{ok:'Збіг пошти',register:'Новий учасник',wrong:'Інший акаунт',expired:'Термін минув',limit:'Ліміт місць',loading:'Завантаження',error:'Помилка'},orders:{ok:'З даними',empty:'Порожньо',viewer:'Перегляд',loading:'Завантаження',error:'Помилка'},production:{ok:'З даними',empty:'Порожньо',viewer:'Перегляд',loading:'Завантаження',error:'Помилка'}}
+let view='team',mode='ok',t,submitted=false,query='',status='',unpaid=false,jobFilter='Усі'
+function toast(s){$('toast').textContent=s;clearTimeout(t);t=setTimeout(()=>$('toast').textContent='',3200)}
+function modal(title,body){if(dlg.open)dlg.close();dlg.innerHTML=`<div class="stack"><div class="between"><h2 id="dlg-title">${title}</h2>${btn('','close','square quiet','x','aria-label="Закрити"')}</div>${body}</div>`;dlg.showModal()}
+function to(v,m='ok'){
+  if(dlg.open)dlg.close()
+  page.value=view=v;mode=m
+  state.innerHTML=Object.entries(choices[view]).map(([k,n])=>`<option value="${k}">${n}</option>`).join('')
+  state.value=mode
+  query=status='';unpaid=false;jobFilter='Усі';submitted=false;toast('');render();frame.scrollTop=0
+}
+function setPhone(on){frame.classList.toggle('phone',on);$('pc').setAttribute('aria-pressed',!on);$('phone').setAttribute('aria-pressed',on)}
+$('pc').innerHTML=ic('monitor');$('phone').innerHTML=ic('smartphone');$('theme').innerHTML=ic('moon');$('help').innerHTML=ic('circle-question-mark')
+$('pc').onclick=()=>setPhone(false);$('phone').onclick=()=>setPhone(true)
+$('theme').onclick=()=>{let on=document.documentElement.classList.toggle('dark');$('theme').setAttribute('aria-pressed',on);$('theme').innerHTML=ic(on?'sun':'moon')}
+$('help').onclick=()=>modal('Як читати макети',`<p>У верхній панелі вибери екран, стан, ширину й тему. Ця панель є тільки в довіднику. На телефоні просто зміни стан у другому списку.</p><p>Спробуй запросити колегу, знайти замовлення, перемістити завдання або відкрити прострочене запрошення.</p><p class="sub">Усі дані вигадані. Демо працює локально, без відправки листів і збереження. Неклікабельні пункти показують місце в навігації. Щоб скинути зміни, онови сторінку.</p>${btn('Зрозуміло','close','primary')}`)
+page.onchange=()=>to(page.value); state.onchange=()=>to(view,state.value)
+const nav=[['Головна','house'],['Direct','message-circle','',3],['Замовлення','shopping-bag','orders'],['Виробництво','columns-3','production'],['Товари','shirt'],['Склад','package'],['Клієнти','contact-round'],['Звіти','chart-no-axes-column'],['Налаштування','settings-2','team']]
+const members=[['Олена Коваль','olena@example.com','Власниця','Сьогодні, 10:32'],['Андрій Мельник','andrii@example.com','Менеджер','Сьогодні, 09:18'],['Софія Бондар','sofiia@example.com','Друкарка','Учора, 18:40'],['Максим Левченко','maksym@example.com','Перегляд','18 груд., 11:26']]
+let pending=[['daria@example.com','Менеджер','27 грудня'],['roman@example.com','Друкар','26 грудня']]
+const orders=[
+['1042','Оксана Кравець','Instagram','У виробництві','Оплачено','1 490,00','10:24','Оверсайз · Dragon · чорний · L'],
+['1041','Віктор Коваленко','Instagram','Готово до відправки','Частково','2 180,00','09:50','Худі · Coast · сірий · XL'],
+['1040','Олександра Ткаченко','Сайт','Підтверджено','Не оплачено','890,00','09:30','Футболка · Moon · біла · S'],
+['1039','Богдан Савченко','Telegram','Відправлено','Післяплата','1 680,00','09:18','Світшот · Wave · графіт · M'],
+['1038','Тетяна Романюк','Instagram','У виробництві','Частково','1 250,00','08:40','Худі · Orbit · оливковий · L'],
+['1037','Ірина Шевчук','Instagram','Доставлено','Оплачено','750,00','08:20','Футболка · Lotus · біла · M'],
+['1036','Денис Кушнір','Сайт','Чернетка','Не оплачено','1 280,00','08:05','Футболка · Sea · чорна · XL']]
+const steps=['Прийнято','Матеріали','Друк','Перевірка','Пакування','Готово']
+const jobs=[
+['1042','Dragon','Оверсайз · чорний','L × 1','Оксана К.',2,'Сьогодні, 14:00'],
+['1038','Orbit','Худі · оливковий','L × 1','Тетяна Р.',1,'Сьогодні, 15:00',true],
+['1035','North','Футболка · біла','S × 2','Юлія Б.',0,'Завтра, 12:00'],
+['1032','Wave','Світшот · сірий','XL × 1','Василь Д.',3,'Сьогодні, 17:00'],
+['1031','Skyline','Оверсайз · чорний','M × 3','Олег С.',2,'Завтра, 16:00'],
+['1029','Dawn','Худі · молочний','L × 1','Сергій А.',4,'Сьогодні, 13:00']]
+const empty=(head,sub,action='',icon='inbox')=>`<div class="empty">${ic(icon)}<h3>${head}</h3><p class="sub">${sub}</p>${action}</div>`
+const loading=(n=3)=>`<div class="rows" aria-busy="true"><span class="sr">Завантаження</span>${`<div class="skeleton"><div class="skel"></div><div class="skel"></div></div>`.repeat(n)}</div>`
+const fail=s=>empty('Не вдалося завантажити '+s,'Перевірте з’єднання й повторіть спробу.',btn('Спробувати ще раз','retry','','rotate-ccw'),'circle-exclamation-point')
+function table(title,cols,rows,small){
+return `<div class="desktop"><table aria-label="${title}"><colgroup>${cols.map(c=>`<col style="width:${c[1]}%">`).join('')}</colgroup><thead><tr>${cols.map(c=>`<th scope="col" class="${c[2]||''}">${c[0]}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>`<tr>${row.map((c,i)=>`<td class="${cols[i][2]||''}">${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div><div class="mobile rows">${small.map(s=>`<div class="each">${s}</div>`).join('')}</div>`}
+function section(title,n,content){return `<section class="section"><h2>${title}${n!==null?`<span class="count">${n}</span>`:''}</h2><div class="surface">${content}</div></section>`}
+const head=(h,sub,cta='')=>`<header class="pghead"><div><h1>${h}</h1>${sub?`<p class="sub">${sub}</p>`:''}</div>${cta}</header>`
+function team(){
+if(mode==='denied')return empty('Немає доступу','Командою може керувати лише власник бренду.',btn('До замовлень','orders'),'lock-keyhole')
+const wait=mode==='loading',limit=mode==='limit'
+const main=members.map(([n,e,r,d],i)=>[`<div class="line"><div class="avat ${i===0?'self':''}">${n.split(' ').map(t=>t[0]).join('')}</div><div class="clip"><strong>${n}${i===0?' <span class="small">(ви)</span>':''}</strong><small>${e}</small></div></div>`,r,tag('Активний','circle-check','good'),`<span class="sub">${d}</span>`])
+const invites=mode==='empty'?[]:pending.map(([e,r,d],i)=>[`<div class="line"><span class="avat">${ic('mail')}</span><span class="clip">${escapeHtml(e)}</span></div>`,escapeHtml(r),tag('Очікує'),d,btn('','manage-'+i,'quiet square','ellipsis',`aria-label="Дії для ${escapeHtml(e)}"`)])
+const invited=table('Запрошення',[['Email',35],['Роль',18],['Статус',19],['Діє до',19],['<span class="sr">Дії</span>',9,'right']],invites,invites.map(a=>`<div class="between"><div class="clip">${a[0]}</div>${a[4]}</div><div class="between wrap"><span class="sub">${a[1]} · до ${a[3]}</span>${a[2]}</div>`))
+const list=table('Учасники',[['Учасник',35],['Роль',18],['Статус',19],['Останній вхід',28]],main,main.map(a=>`<div>${a[0]}</div><div class="between wrap"><span>${a[1]}</span>${a[2]}</div><small>Останній вхід · ${a[3]}</small>`))
+return head('Команда',wait?'Перевіряємо кількість місць…':`Зайнято 4 з ${limit?4:8} місць`,btn('Запросити','new-invite','primary','plus',wait||limit?'disabled':''))+
+(limit?`<div class="warning" role="alert"><strong>Усі місця зайнято</strong><p class="sub">Щоб додати учасника, звільніть місце або змініть тариф у налаштуваннях підписки.</p></div>`:'')+
+section('Учасники',wait?null:members.length,wait?loading(4):list)+section('Запрошення',wait||mode==='error'?null:invites.length, wait?loading(2):mode==='error'?fail('запрошення'):invites.length?invited:empty('Немає активних запрошень','Тут з’являться запрошення, які ще не прийняли.','','mail'))
+}
+function orderPage(){
+if(mode==='loading'||mode==='error'||mode==='empty') return head('Замовлення','')+`<div class="surface">${mode==='loading'?loading(6):mode==='error'?fail('замовлення'):empty('Ще немає замовлень','Прийміть перше з Direct або створіть вручну.',btn('Нове замовлення','new-order','primary','plus'),'shopping-bag')}</div>`
+return head('Замовлення','',mode==='viewer'?'':btn('Нове замовлення','new-order','primary','plus'))+
+`<div class="filters"><label>${ic('search')}<input id="query" aria-label="Знайти за номером або прізвищем" placeholder="Номер або прізвище" value="${escapeHtml(query)}"></label><select id="status" aria-label="Статус замовлення"><option value="">Усі статуси</option>${[...new Set(orders.map(o=>o[3]))].map(v=>`<option ${v===status?'selected':''}>${v}</option>`).join('')}</select>${btn('Неоплачені','unpaid',unpaid?'good':'','funnel',`aria-pressed="${unpaid}"`)}</div><div id="results" class="surface">${orderRows()}</div>`
+}
+function orderRows(){
+const matches=orders.filter(o=>(o[0]+' '+o[1]).toLowerCase().includes(query.trim().toLowerCase().replace(/^№/,'').trim())&&(!status||o[3]===status)&&(!unpaid||o[4]==='Не оплачено'))
+if(!matches.length)return empty('За цими фільтрами замовлень немає','Спробуйте інший запит або скиньте фільтри.',btn('Скинути фільтри','reset'),'search')
+const rows=matches.map(([n,c,ch,s,p,total,at])=>[`${btn('№'+n,'order-'+n,'link')}<small>Сьогодні, ${at}</small>`,`<strong>${c}</strong><small>${ch}</small>`,tag(s,s==='У виробництві'?'printer':s==='Готово до відправки'?'package-check':s==='Доставлено'?'circle-check':s==='Відправлено'?'truck':'clock',s==='Готово до відправки'?'good':''),`<span class="payment ${p==='Оплачено'?'good':''}">${ic(p==='Оплачено'?'circle-check':p==='Частково'?'circle-dashed':'circle')}${p}</span>`,`<strong class="num">${total} ₴</strong>`])
+return table('Замовлення',[['Номер',16],['Клієнт',24],['Статус',25],['Оплата',18],['Сума',17,'right']],rows,rows.map(a=>`<div class="between">${a[0].split('<small>')[0]}${a[4]}</div><div>${a[1]}</div><div class="between wrap">${a[2]}${a[3]}</div>`))
+}
+function production(){
+if(['loading','error','empty'].includes(mode))return head('Виробництво','')+`<div class="surface">${mode==='loading'?loading(4):mode==='error'?fail('завдання'):empty('Завдань ще немає','Вони з’являться після підтвердження замовлення, якщо готових виробів не вистачить.','','printer')}</div>`
+const tasks=jobs.filter(j=>jobFilter==='Усі'||j[7])
+return head('Виробництво','',`<div class="line">${jobFilter==='Усі'?`<div class="desktop inline">${btn('','prev-step','square','chevron-left','aria-label="Попередні етапи"')}${btn('','next-step','square','chevron-right','aria-label="Наступні етапи"')}</div>`:''}<select id="jobs" aria-label="Показати завдання"><option>Усі</option><option ${jobFilter!=='Усі'?'selected':''}>Заблоковані</option></select></div>`)+
+`<div class="board" role="region" aria-label="Етапи виробництва" tabindex="0">${steps.map((s,i)=>{
+const cards=tasks.filter(j=>j[5]===i)
+if(!cards.length&&jobFilter!=='Усі')return ''
+return `<section class="lane"><h2>${s} <span class="count">${cards.length}</span></h2>`+(cards.length?cards.map(([n,p,g,size,c,step,d,b])=>`<article class="surface job"><div class="between"><b>№${n}</b><small>${c}</small></div><div class="line"><div class="thumb">${ic('shirt')}</div><div><strong>${p}</strong><small>${g}</small></div></div><div class="between"><b>${size}</b><small>${d}</small></div>${b?`<div class="inline bad">${ic('triangle-exclamation-point')}Немає заготовки L</div>`:i===5?tag('Готово','circle-check','good'):mode==='viewer'?'':btn('Далі · '+steps[i+1],'move-'+n,'wide','arrow-right',`aria-label="Далі · ${steps[i+1]}, замовлення ${n}"`)}</article>`).join(''):`<p class="sub" style="padding:10px 4px">Немає завдань</p>`)+`</section>`}).join('')}</div>`
+}
+function invite(){
+const context=`<div class="summary"><strong>Forma Studio</strong><span>Роль · Менеджер</span><span class="sub">daria@example.com</span></div>`
+let html=mode==='loading'?loading():mode==='error'?fail('запрошення'):mode==='expired'?`<h1>Запрошення вже не діє</h1><p>Попросіть власника бренду надіслати нове запрошення.</p>`:mode==='wrong'?`<h1>Це запрошення для іншого акаунта</h1><p>Увійдіть з адресою, на яку надійшов лист.</p>${btn('Змінити акаунт','retry','primary')}`:mode==='limit'?`<h1>У команді немає вільних місць</h1><p>Попросіть власника звільнити місце або змінити тариф. Потім відкрийте це посилання знову.</p>`:
+submitted?`<h1>Ви в команді Forma Studio</h1><p>У макеті доступний список замовлень.</p>${btn('До замовлень','orders','primary')}`:`<h1>Запрошення до команди</h1>${context}${mode==='register'?`<form id="join" class="stack"><label>Ім’я<input required maxlength="80" autocomplete="off" placeholder="Тестове ім’я"></label><label>Пароль<input required type="password" autocomplete="new-password" placeholder="Вигаданий пароль"></label><small>Макет. Не вводьте справжній пароль.</small><button class="primary">Створити акаунт і приєднатися</button></form>`:btn('Приєднатися','join-now','primary')}`
+return `<main class="entry"><div>${brand}<div class="surface invite stack">${html}</div></div></main>`
+}
+function updateArrows(){
+const board=frame.querySelector('.board'),prev=frame.querySelector('[data-act="prev-step"]'),next=frame.querySelector('[data-act="next-step"]')
+if(!board||!prev||!next)return
+prev.disabled=board.scrollLeft<2; next.disabled=board.scrollWidth-board.scrollLeft-board.clientWidth<2
+}
+frame.addEventListener('scroll',updateArrows,true)
+new ResizeObserver(updateArrows).observe(frame)
+function render(){
+if(view==='invite'){frame.innerHTML=invite();return}
+const viewer=mode==='viewer',restricted=viewer||mode==='denied'
+const sidebar=nav.map(([s,i,v,n],idx)=>{
+if(restricted&&((viewer&&s==='Direct')||s==='Налаштування'))return ''
+const label=s+(n?`<span class="counter">${n}</span>`:v==='production'?`<span class="counter">${jobs.filter(o=>o[5]!==5).length}</span>`:'')
+return (idx===8?'<div class="rule"></div>':'')+(v?btn(label,v,'navitem',i,view===v?'aria-current="page"':''):`<div class="navitem">${ic(i)}${label}</div>`)
+}).join('')
+const shortcuts=[['Direct','message-circle'],['Замовлення','shopping-bag','orders'],['Дошка','columns-3','production'],['Склад','package']]
+if(viewer)shortcuts.shift()
+const pin=`<div class="pin" style="grid-template-columns:repeat(${shortcuts.length},minmax(0,1fr))">${shortcuts.map(([s,i,k])=>k?btn(s,k,k===view?'good':'',i,k===view?'aria-current="page"':''):`<span>${ic(i)}${s}</span>`).join('')}</div>`
+frame.innerHTML=`<div class="shell"><aside>${brand}${sidebar}</aside><div style="min-width:0;display:flex;flex-direction:column"><div class="crumb between"><div class="line">${btn('','more','compact quiet square','menu','aria-label="Ще"')}<b>Forma Studio</b><span class="inline trail">${ic('chevron-right')}<span class="sub">${view==='team'?'Налаштування':page.selectedOptions[0].text}</span></span></div><div class="account"><div class="right"><b>${viewer?'Максим Левченко':restricted?'Андрій Мельник':'Олена Коваль'}</b><small>${viewer?'Перегляд':restricted?'Менеджер':'Власниця'}</small></div><div class="avat self">${viewer?'МЛ':restricted?'АМ':'ОК'}</div></div></div><main style="flex:1;min-width:0"><div class="content">${view==='team'?team():view==='orders'?orderPage():production()}</div></main>${pin}</div></div>`
+updateArrows()
+}
+function newInvite(){
+modal('Запросити до команди',`<form id="create" class="stack"><p class="sub">Надішліть посилання для приєднання до Forma Studio.</p><label>Email<input id="mail" name="mail" type="email" placeholder="name@example.com" required maxlength="150" autocomplete="off" autofocus></label><label>Роль<select name="role" required><option value="">Оберіть роль</option><option>Менеджер</option><option>Друкар</option><option>Перегляд</option></select></label><small>Для демонстрації введіть вигадану адресу. Лист не надсилається.</small><div id="duplicated" role="alert" hidden></div><div class="dlgfoot">${btn('Скасувати','close','quiet')}<button class="primary">Надіслати запрошення</button></div></form>`)
+}
+document.addEventListener('submit',ev=>{
+ev.preventDefault()
+if(ev.target.id==='join'){submitted=true;render();return}
+if(ev.target.id==='create'){
+const data=new FormData(ev.target),email=String(data.get('mail')).trim().toLowerCase(),role=String(data.get('role'))
+const i=pending.findIndex(e=>e[0]===email)
+const msg=$('duplicated')
+if(i>=0||members.some(m=>m[1]===email)){msg.hidden=false;msg.innerHTML=i>=0?`<div class="stack">Запрошення вже є. Надіслати ще раз?${btn('Надіслати ще раз','resend-'+i,'','send')}</div>`:'Ця людина вже в команді.';return}
+pending.unshift([email,role,'28 грудня']);to('team');toast('Демо · запрошення додано до списку')
+}
+})
+document.addEventListener('input',e=>{if(e.target.id==='query'){query=e.target.value;$('results').innerHTML=orderRows()}})
+document.addEventListener('change',e=>{if(e.target.id==='status'){status=e.target.value;$('results').innerHTML=orderRows()}if(e.target.id==='jobs'){jobFilter=e.target.value;render();$('jobs').focus()}})
+function actions(a){
+if(a==='prev-step'||a==='next-step'){
+const board=frame.querySelector('.board')
+const cards=board.querySelectorAll('.lane')
+const delta=cards[1].offsetLeft-cards[0].offsetLeft
+const index=Math.round(board.scrollLeft/delta)+(a==='prev-step'?-1:1)
+board.scrollTo({left:Math.max(0,index)*delta,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
+return
+}
+if(['team','orders','production','invite'].includes(a))return to(a,mode==='viewer'&&a!=='team'?'viewer':'ok')
+if(a==='close')return dlg.close()
+if(a==='retry'||a==='reset')return to(view,mode==='viewer'?'viewer':'ok')
+if(a==='new-invite')return newInvite()
+if(a==='join-now'){submitted=true;return render()}
+if(a==='more')return modal('Екрани макета',`${btn('Замовлення','orders','block','shopping-bag')}${btn('Виробництво','production','block','columns-3')}${mode==='viewer'||mode==='denied'?'':btn('Команда','team','block','users')}`)
+if(a==='unpaid'){unpaid=!unpaid;render();document.querySelector('[data-act=unpaid]').focus();return}
+if(a==='new-order')return modal('Нове замовлення',`<p class="sub">Ескіз першого товару · приклад розподілу між складом і друком</p><div class="surface each"><b>Оверсайз · Dragon</b><span>Чорний · L · 745,00 ₴</span><div class="between">Доступно <b>1 шт.</b></div></div><label>Кількість<select id="qty"><option>1</option><option selected>2</option><option>3</option></select></label><div id="split" class="stack" aria-live="polite"></div>${btn('До списку','close','primary')}`)
+const [act,key]=a.split('-'),idx=Number(key)
+if(act==='order'){
+let o=orders.find(o=>o[0]===key)
+return modal(`Замовлення №${key}`,`<div><strong>${o[1]}</strong><p class="sub">${o[2]}</p></div><div class="surface each">${o[7]}</div><div class="between">Виконання ${tag(o[3])}</div><div class="between">Оплата <b>${o[4]}</b></div><div class="between">Сума <b>${o[5]} ₴</b></div>${btn('До списку','close','primary')}`)
+}
+if(act==='move'){
+const job=jobs.find(j=>j[0]===key)
+if(!job||job[7]||job[5]===5||mode==='viewer')return
+job[5]++;render();const target=frame.querySelector('[data-act="move-'+key+'"]')||frame.querySelectorAll('.lane')[job[5]]
+target?.scrollIntoView({block:'nearest',inline:'nearest'});target?.focus({preventScroll:true});toast('№'+key+' · '+steps[job[5]]);return
+}
+if(!pending[idx])return
+const name=escapeHtml(pending[idx][0])
+if(act==='manage')return modal('Запрошення',`<p class="clip">${name}</p>${btn('Надіслати ще раз','resend-'+idx,'block','send')}${btn('Відкликати запрошення','confirm-'+idx,'block quiet bad','trash')}`)
+if(act==='confirm')return modal('Відкликати запрошення?',`<p class="clip">Посилання для <b>${name}</b> перестане діяти. Щоб запросити цю людину пізніше, знадобиться новий лист.</p><div class="dlgfoot">${btn('Скасувати','close','quiet')}${btn('Відкликати','revoke-'+idx,'warn')}</div>`)
+if(act==='revoke'||act==='resend'){if(act==='revoke')pending.splice(idx,1);else pending[idx][2]='28 грудня';dlg.close();if(mode==='empty')state.value=mode='ok';render();const targets=[...frame.querySelectorAll(`[data-act="manage-${Math.min(idx,pending.length-1)}"]`)];(targets.find(el=>el.getClientRects().length)||frame.querySelector('[data-act=new-invite]'))?.focus();toast(act==='revoke'?'Запрошення відкликано в макеті':'Демо · термін запрошення оновлено')}
+}
+document.addEventListener('click',e=>{
+const b=e.target.closest('[data-act]');if(!b)return
+actions(b.dataset.act)
+if(b.dataset.act==='new-order'){
+let change=()=>{const n=Number($('qty').value);$('split').innerHTML=`<div class="between">Зі складу <b>1 шт.</b></div><div class="between">До друку <b>${n-1} шт.</b></div><div class="between">Разом <b>${(745*n).toLocaleString('uk-UA',{minimumFractionDigits:2})} ₴</b></div>`}
+$('qty').onchange=change;change()
+}
+})
+to('team')
+
+</script></body></html>
+<!-- ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+---
+
+The following Lucide icons are derived from the Feather project:
+
+airplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out
+
+The MIT License (MIT) (for the icons listed above)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+ -->

@@ -83,7 +83,14 @@ async function forwardRequest(
     const setCookieHeaders = backendResponse.headers.getSetCookie?.();
     if (setCookieHeaders) {
       for (const cookie of setCookieHeaders) {
-        response.headers.append("Set-Cookie", cookie);
+        // The backend sets cookies with backend paths (e.g. Path=/auth/refresh),
+        // but the browser talks to this proxy under /api, so the cookie would
+        // never be sent back. Prefix cookie paths with /api to fix scoping.
+        const rewritten = cookie.replace(
+          /Path=(\/)/i,
+          "Path=/api$1",
+        );
+        response.headers.append("Set-Cookie", rewritten);
       }
     }
     backendResponse.headers.forEach((value, key) => {

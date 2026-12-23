@@ -1,73 +1,79 @@
-'use client';
+"use client";
 
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
-import { useRouter } from 'next/navigation';
-import { useRegisterForm } from '../hooks/use-register';
-import { useCsrfToken } from '../api/auth.queries';
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { useRegisterForm } from "../hooks/use-register";
+import { useCsrfToken } from "../api/auth.queries";
+import { Button } from "@/components/ui/button";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
-import { AlertCircle } from 'lucide-react';
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "@/components/ui/input-group";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
+import { Eye, EyeOff } from "lucide-react";
 
-const RegisterFormSchema = z
-  .object({
-    email: z.string().email('Invalid email address').trim().toLowerCase(),
-    password: z
-      .string()
-      .min(10, 'Password must be at least 10 characters')
-      .regex(
-        /(?=.*[a-z])/,
-        'Password must include at least one lowercase letter',
-      )
-      .regex(
-        /(?=.*[A-Z])/,
-        'Password must include at least one uppercase letter',
-      )
-      .regex(
-        /(?=.*\d)/,
-        'Password must include at least one digit',
-      )
-      .regex(
-        /(?=.*[!@#$%^&*(),.?":{}|<>])/,
-        'Password must include at least one special character',
-      ),
-    firstName: z.string().min(1, 'First name is required').trim(),
-    lastName: z.string().min(1, 'Last name is required').trim(),
-    brandName: z.string().min(1, 'Brand name is required').trim(),
-    confirmPassword: z.string().min(1, 'Please confirm your password'),
-  })
-  .refine((data) => data.password === data.confirmPassword, {
-    message: 'Passwords do not match',
-    path: ['confirmPassword'],
-  });
+const RegisterFormSchema = z.object({
+  email: z.string().email("Некоректна електронна пошта").trim().toLowerCase(),
+  password: z
+    .string()
+    .min(10, "Пароль має містити принаймні 10 символів")
+    .regex(
+      /(?=.*[a-z])/,
+      "Пароль має містити принаймні одну малу літеру",
+    )
+    .regex(
+      /(?=.*[A-Z])/,
+      "Пароль має містити принаймні одну велику літеру",
+    )
+    .regex(
+      /(?=.*\d)/,
+      "Пароль має містити принаймні одну цифру",
+    )
+    .regex(
+      /(?=.*[!@#$%^&*(),.?":{}|<>])/,
+      "Пароль має містити принаймні один спеціальний символ",
+    ),
+  firstName: z.string().min(1, "Ім’я обов’язкове").trim(),
+  lastName: z.string().min(1, "Прізвище обов’язкове").trim(),
+  brandName: z.string().min(1, "Назва бренду обов’язкова").trim(),
+  acceptOffer: z.boolean().refine((v) => v, {
+    message: "Необхідно погодитися з умовами оферти",
+  }),
+  acceptPrivacy: z.boolean().refine((v) => v, {
+    message: "Необхідно погодитися з політикою конфіденційності",
+  }),
+});
 
 type RegisterFormValues = z.infer<typeof RegisterFormSchema>;
 
 export function RegisterForm() {
   const { register, isPending, error } = useRegisterForm();
-  const router = useRouter();
-  const { data: csrfToken, isLoading: csrfLoading } = useCsrfToken();
+  const { isLoading: csrfLoading } = useCsrfToken();
 
   const form = useForm<RegisterFormValues>({
     resolver: zodResolver(RegisterFormSchema),
     defaultValues: {
-      email: '',
-      password: '',
-      firstName: '',
-      lastName: '',
-      brandName: '',
-      confirmPassword: '',
+      email: "",
+      password: "",
+      firstName: "",
+      lastName: "",
+      brandName: "",
+      acceptOffer: false,
+      acceptPrivacy: false,
     },
   });
+
+  const [showPassword, setShowPassword] = useState(false);
 
   const onSubmit = async (data: RegisterFormValues) => {
     try {
@@ -84,170 +90,162 @@ export function RegisterForm() {
   };
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-2xl font-bold text-foreground">
-            Create your BrandFlow account
-          </CardTitle>
-          <CardDescription>
-            Start managing your brand with BrandFlow CRM
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="space-y-2">
-              <label
-                htmlFor="firstName"
-                className="block text-sm font-medium text-foreground"
-              >
-                First name
-              </label>
-              <input
-                id="firstName"
-                placeholder="John"
-                autoComplete="given-name"
-                required
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                {...form.register('firstName')}
-              />
-              {form.formState.errors.firstName && (
-                <p className="text-sm text-destructive">
-                  {form.formState.errors.firstName.message}
-                </p>
-              )}
-            </div>
-            <div className="space-y-2">
-              <label
-                htmlFor="lastName"
-                className="block text-sm font-medium text-foreground"
-              >
-                Last name
-              </label>
-              <input
-                id="lastName"
-                placeholder="Doe"
-                autoComplete="family-name"
-                required
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                {...form.register('lastName')}
-              />
-              {form.formState.errors.lastName && (
-                <p className="text-sm text-destructive">
-                  {form.formState.errors.lastName.message}
-                </p>
-              )}
-            </div>
-          </div>
-          <div className="space-y-2">
-            <label
-              htmlFor="email"
-              className="block text-sm font-medium text-foreground"
-            >
-              Email address
-            </label>
-            <input
-              id="email"
-              type="email"
-              placeholder="name@company.com"
-              autoComplete="email"
+    <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-6">
+      <FieldGroup className="grid grid-cols-2 gap-4">
+        <Field data-invalid={!!form.formState.errors.firstName}>
+          <FieldLabel htmlFor="firstName">Ім’я</FieldLabel>
+          <InputGroup className="h-[41px] rounded-lg bg-card">
+            <InputGroupInput
+              className="px-3 text-sm"
+              id="firstName"
+              placeholder="Олена"
+              autoComplete="given-name"
               required
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-              {...form.register('email')}
+              disabled={isPending || csrfLoading}
+              aria-invalid={!!form.formState.errors.firstName}
+              {...form.register("firstName")}
             />
-            {form.formState.errors.email && (
-              <p className="text-sm text-destructive">
-                {form.formState.errors.email.message}
-              </p>
-            )}
-          </div>
-          <div className="space-y-2">
-            <label
-              htmlFor="password"
-              className="block text-sm font-medium text-foreground"
-            >
-              Password
-            </label>
-            <input
-              id="password"
-              type="password"
-              placeholder="••••••••"
-              autoComplete="new-password"
-              required
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-              {...form.register('password')}
-            />
-            {form.formState.errors.password && (
-              <p className="text-sm text-destructive">
-                {form.formState.errors.password.message}
-              </p>
-            )}
-          </div>
-          <div className="space-y-2">
-            <label
-              htmlFor="confirmPassword"
-              className="block text-sm font-medium text-foreground"
-            >
-              Confirm password
-            </label>
-            <input
-              id="confirmPassword"
-              type="password"
-              placeholder="••••••••"
-              autoComplete="new-password"
-              required
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-              {...form.register('confirmPassword')}
-            />
-            {form.formState.errors.confirmPassword && (
-              <p className="text-sm text-destructive">
-                {form.formState.errors.confirmPassword.message}
-              </p>
-            )}
-          </div>
-          <div className="space-y-2">
-            <label
-              htmlFor="brandName"
-              className="block text-sm font-medium text-foreground"
-            >
-              Brand name
-            </label>
-            <input
-              id="brandName"
-              placeholder="My Brand"
-              autoComplete="organization"
-              required
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-              {...form.register('brandName')}
-            />
-            {form.formState.errors.brandName && (
-              <p className="text-sm text-destructive">
-                {form.formState.errors.brandName.message}
-              </p>
-            )}
-          </div>
-          {error && (
-            <div className="flex items-center gap-2 text-sm text-destructive">
-              <AlertCircle className="h-4 w-4" />
-              {error instanceof Error ? error.message : 'Registration failed'}
-            </div>
-          )}
-        </CardContent>
-        <CardFooter>
-          <Button
-            type="submit"
-            className="w-full"
-            disabled={isPending || csrfLoading}
-          >
-            {isPending ? 'Creating account...' : 'Create account'}
-          </Button>
-        </CardFooter>
-      </Card>
+          </InputGroup>
+          <FieldError errors={[form.formState.errors.firstName]} />
+        </Field>
 
-      <p className="text-sm text-muted-foreground text-center">
-        Already have an account?{' '}
-        <a href="/auth/login" className="text-primary font-medium hover:underline">
-          Sign in
+        <Field data-invalid={!!form.formState.errors.lastName}>
+          <FieldLabel htmlFor="lastName">Прізвище</FieldLabel>
+          <InputGroup className="h-[41px] rounded-lg bg-card">
+            <InputGroupInput
+              className="px-3 text-sm"
+              id="lastName"
+              placeholder="Коваль"
+              autoComplete="family-name"
+              required
+              disabled={isPending || csrfLoading}
+              aria-invalid={!!form.formState.errors.lastName}
+              {...form.register("lastName")}
+            />
+          </InputGroup>
+          <FieldError errors={[form.formState.errors.lastName]} />
+        </Field>
+      </FieldGroup>
+
+      <Field data-invalid={!!form.formState.errors.brandName}>
+        <FieldLabel htmlFor="brandName">Назва бренду</FieldLabel>
+        <InputGroup className="h-[41px] rounded-lg bg-card">
+          <InputGroupInput
+            className="px-3 text-sm"
+            id="brandName"
+            placeholder="Forma Studio"
+            autoComplete="organization"
+            required
+            disabled={isPending || csrfLoading}
+            aria-invalid={!!form.formState.errors.brandName}
+            {...form.register("brandName")}
+          />
+        </InputGroup>
+        <FieldError errors={[form.formState.errors.brandName]} />
+      </Field>
+
+      <Field data-invalid={!!form.formState.errors.email}>
+        <FieldLabel htmlFor="email">Email</FieldLabel>
+        <InputGroup className="h-[41px] rounded-lg bg-card">
+          <InputGroupInput
+            className="px-3 text-sm"
+            id="email"
+            type="email"
+            placeholder="olena@example.com"
+            autoComplete="email"
+            required
+            disabled={isPending || csrfLoading}
+            aria-invalid={!!form.formState.errors.email}
+            {...form.register("email")}
+          />
+        </InputGroup>
+        <FieldError errors={[form.formState.errors.email]} />
+      </Field>
+
+      <Field data-invalid={!!form.formState.errors.password}>
+        <FieldLabel htmlFor="password">Пароль</FieldLabel>
+        <InputGroup className="h-[41px] rounded-lg bg-card">
+          <InputGroupInput
+            className="px-3 text-sm"
+            id="password"
+            type={showPassword ? "text" : "password"}
+            placeholder="••••••••••••"
+            autoComplete="new-password"
+            required
+            disabled={isPending || csrfLoading}
+            aria-invalid={!!form.formState.errors.password}
+            {...form.register("password")}
+          />
+          <InputGroupAddon align="inline-end">
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? "Приховати пароль" : "Показати пароль"}
+              className="text-muted-foreground hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
+              disabled={isPending || csrfLoading}
+            >
+              {showPassword ? <EyeOff className="size-[17px]" /> : <Eye className="size-[17px]" />}
+            </button>
+          </InputGroupAddon>
+        </InputGroup>
+        <FieldError errors={[form.formState.errors.password]} />
+        <p className="text-xs text-muted-foreground">
+          Від 10 символів, великі й малі літери, цифра та спеціальний символ.
+        </p>
+      </Field>
+
+      <div className="flex items-start gap-2 text-sm text-foreground">
+        <Checkbox
+          id="acceptOffer"
+          checked={form.watch("acceptOffer") === true}
+          onCheckedChange={(checked) => form.setValue("acceptOffer", checked === true)}
+          disabled={isPending || csrfLoading}
+        />
+        <label
+          htmlFor="acceptOffer"
+          className="cursor-pointer leading-snug"
+        >
+          Погоджуюсь з умовами оферти
+        </label>
+      </div>
+
+      <div className="flex items-start gap-2 text-sm text-foreground">
+        <Checkbox
+          id="acceptPrivacy"
+          checked={form.watch("acceptPrivacy") === true}
+          onCheckedChange={(checked) => form.setValue("acceptPrivacy", checked === true)}
+          disabled={isPending || csrfLoading}
+        />
+        <label
+          htmlFor="acceptPrivacy"
+          className="cursor-pointer leading-snug"
+        >
+          Погоджуюсь із політикою конфіденційності
+        </label>
+      </div>
+
+      {error && (
+        <Alert variant="destructive">
+          <AlertTitle>Помилка реєстрації</AlertTitle>
+          <AlertDescription>
+            {error instanceof Error ? error.message : "Не вдалося зареєструватися. Спробуйте ще раз."}
+          </AlertDescription>
+        </Alert>
+      )}
+
+      <Button
+        type="submit"
+        size="lg"
+        className="h-11 w-full rounded-lg text-sm"
+        disabled={isPending || csrfLoading || !form.formState.isValid}
+      >
+        {isPending ? "Створюємо…" : "Створити акаунт"}
+      </Button>
+
+      <p className="text-center text-sm font-semibold text-primary">
+        <span>Уже є акаунт? </span>
+        <a href="/auth/login" className="hover:underline">
+          Увійти
         </a>
       </p>
     </form>

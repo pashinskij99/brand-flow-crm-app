@@ -21,11 +21,16 @@ import { Separator } from "@/components/ui/separator";
 import { useCreateInvitation } from "@/features/auth/hooks/use-team-members";
 
 const InviteMemberSchema = z.object({
-  email: z.string().email("Invalid email address").trim().toLowerCase(),
+  email: z.string().email("Некоректна електронна пошта").trim().toLowerCase(),
   role: z.enum(["MANAGER", "MEMBER"]),
 });
 
 type InviteMemberFormValues = z.infer<typeof InviteMemberSchema>;
+
+const ROLE_OPTIONS = [
+  { value: "MANAGER", label: "Менеджер" },
+  { value: "MEMBER", label: "Учасник" },
+] as const;
 
 interface InviteMemberDialogProps {
   brandId: string;
@@ -42,8 +47,7 @@ export function InviteMemberDialog({
 }: InviteMemberDialogProps) {
   const createInvitation = useCreateInvitation(brandId);
 
-  const [dialogOpen, setDialogOpen] = useState(open);
-
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const form = useForm<InviteMemberFormValues>({
     resolver: zodResolver(InviteMemberSchema),
     defaultValues: {
@@ -55,40 +59,36 @@ export function InviteMemberDialog({
   const role = form.watch("role");
 
   const handleSubmit = async (data: InviteMemberFormValues) => {
+    setSubmitError(null);
     try {
       await createInvitation.mutateAsync(data);
-      toast.success("Invitation sent successfully");
+      toast.success("Запрошення створено");
       form.reset();
-      setDialogOpen(false);
       onOpenChange(false);
     } catch (err) {
+      // Keep form values on failure; show an inline localized error.
       const message =
         err && typeof err === "object" && "response" in err
           ? (err as { response?: { data?: { message?: string } } }).response
-              ?.data?.message
-          : "Failed to send invitation";
-      toast.error(message);
+              ?.data?.message ?? "Не вдалося надіслати запрошення. Спробуйте ще раз."
+          : "Не вдалося надіслати запрошення. Спробуйте ще раз.";
+      setSubmitError(message);
     }
   };
 
-  // Sync dialog open state with the controlled `open` prop
-  if (open !== dialogOpen) {
-    setDialogOpen(open);
-  }
-
   return (
-    <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Invite Member</DialogTitle>
+          <DialogTitle>Запросити до команди</DialogTitle>
           <DialogDescription>
-            Invite a new member to join your brand team.
+            Вкажіть електронну пошту та роль нової людини.
           </DialogDescription>
         </DialogHeader>
         <Separator />
         <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="email">Email address</Label>
+            <Label htmlFor="email">Електронна пошта</Label>
             <Input
               id="email"
               type="email"
@@ -99,61 +99,60 @@ export function InviteMemberDialog({
               {...form.register("email")}
             />
             {form.formState.errors.email && (
-              <p className="text-sm text-destructive">
+              <p role="alert" className="text-sm text-destructive">
                 {form.formState.errors.email.message}
               </p>
             )}
           </div>
           <div className="space-y-2">
-            <Label htmlFor="role">Role</Label>
-            <div className="grid grid-cols-2 gap-2">
-              <Button
-                variant={role === "MANAGER" ? "default" : "outline"}
-                size="sm"
-                onClick={() => {
-                  form.setValue("role", "MANAGER");
-                }}
-                disabled={disabled}
-              >
-                Manager
-              </Button>
-              <Button
-                variant={role === "MEMBER" ? "default" : "outline"}
-                size="sm"
-                onClick={() => {
-                  form.setValue("role", "MEMBER");
-                }}
-                disabled={disabled}
-              >
-                Member
-              </Button>
+            <Label htmlFor="role">Роль</Label>
+            <div
+              role="radiogroup"
+              aria-labelledby="role"
+              className="grid grid-cols-2 gap-2"
+            >
+              {ROLE_OPTIONS.map((option) => (
+                <Button
+                  key={option.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={role === option.value}
+                  variant={role === option.value ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => {
+                    form.setValue("role", option.value);
+                  }}
+                  disabled={disabled}
+                >
+                  {option.label}
+                </Button>
+              ))}
             </div>
-            <input
-              type="hidden"
-              {...form.register("role")}
-            />
+            <input type="hidden" {...form.register("role")} />
           </div>
+          {submitError && (
+            <p role="alert" className="text-sm text-destructive">
+              {submitError}
+            </p>
+          )}
           <DialogFooter>
             <Button
               type="button"
               variant="outline"
-              onClick={() => {
-                setDialogOpen(false);
-                onOpenChange(false);
-              }}
+              onClick={() => onOpenChange(false)}
               disabled={disabled || createInvitation.isPending}
             >
-              Cancel
+              Скасувати
             </Button>
             <Button
               type="submit"
               disabled={
-                disabled ||
-                createInvitation.isPending ||
-                !form.formState.isValid
+                disabled || createInvitation.isPending || !form.formState.isValid
               }
             >
-              {createInvitation.isPending ? "Sending..." : "Send Invitation"}
+              {createInvitation.isPending
+                ? "Надсилаємо…"
+                : "Надіслати запрошення"}
             </Button>
           </DialogFooter>
         </form>

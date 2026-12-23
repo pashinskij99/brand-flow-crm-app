@@ -8,6 +8,7 @@ import {
   Req,
   Res,
   UseGuards,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './auth.service.js';
@@ -119,9 +120,7 @@ export class AuthController {
           ? 'none'
           : 'lax') as SameSite,
       });
-      return res.status(HttpStatus.UNAUTHORIZED).json({
-        message: 'Missing refresh token',
-      });
+      throw new UnauthorizedException('Missing refresh token');
     }
 
     const result = await this.authService.refresh(refreshToken);

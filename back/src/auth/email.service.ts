@@ -20,7 +20,7 @@ export class EmailService {
     const verifyUrl = `${this.configService.get<string>('FRONTEND_URL') ?? 'http://localhost:5173'}/auth/verify-email?token=${token}`;
 
     try {
-      await this.resend.emails.send({
+      const { error } = await this.resend.emails.send({
         from: 'BrandFlow <onboarding@resend.dev>',
         to,
         subject: 'Verify your email address',
@@ -32,6 +32,11 @@ export class EmailService {
           <p>If you didn't sign up for BrandFlow, you can ignore this email.</p>
         `,
       });
+      if (error) {
+        throw new Error(
+          `Resend API error: ${error.name} ${error.message ?? ''}`.trim(),
+        );
+      }
     } catch (error) {
       this.logger.error('Failed to send verification email', error);
       throw error;
@@ -50,7 +55,7 @@ export class EmailService {
     );
 
     try {
-      await this.resend.emails.send({
+      const { error } = await this.resend.emails.send({
         from: 'BrandFlow <onboarding@resend.dev>',
         to,
         subject: 'Reset your BrandFlow password',
@@ -63,6 +68,11 @@ export class EmailService {
           <p>If you didn't request this reset, you can ignore this email. Your password will not be changed.</p>
         `,
       });
+      if (error) {
+        throw new Error(
+          `Resend API error: ${error.name} ${error.message ?? ''}`.trim(),
+        );
+      }
     } catch (error) {
       this.logger.error('Failed to send password reset email', error);
       throw error;
@@ -90,7 +100,7 @@ export class EmailService {
     );
 
     try {
-      await this.resend.emails.send({
+      const { error } = await this.resend.emails.send({
         from: 'BrandFlow <onboarding@resend.dev>',
         to,
         subject: `You've been invited to join ${brandName} on BrandFlow`,
@@ -103,6 +113,11 @@ export class EmailService {
           <p>If you didn't expect this invitation, you can ignore this email.</p>
         `,
       });
+      if (error) {
+        throw new Error(
+          `Resend API error: ${error.name} ${error.message ?? ''}`.trim(),
+        );
+      }
     } catch (error) {
       this.logger.error('Failed to send invitation email');
       throw error;

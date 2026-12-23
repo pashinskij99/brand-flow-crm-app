@@ -48,11 +48,11 @@ export async function middleware(request: NextRequest) {
           // Refresh failed, clear cookies and redirect to login
           response.headers.append(
             'Set-Cookie',
-            'access_token=; Path=/; Max-Age=0',
+            'access_token=; Path=/api/; Max-Age=0',
           );
           response.headers.append(
             'Set-Cookie',
-            'refresh_token=; Path=/auth/refresh; Max-Age=0',
+            'refresh_token=; Path=/api/auth/refresh; Max-Age=0',
           );
           const loginUrl = new URL('/auth/login', request.url);
           return NextResponse.redirect(loginUrl);
