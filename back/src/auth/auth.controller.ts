@@ -260,7 +260,7 @@ export class AuthController {
   @Get('google')
   @UseGuards(GoogleAuthGuard)
   async googleAuth(@Req() _req: Request) {
-    console.log('[AuthController] GET /auth/google reached');
+    // Intentionally no logging of request data.
   }
 
   @Public()
@@ -286,15 +286,9 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    console.log('[AuthController] GET /auth/google/callback reached', {
-      query: req.query,
-      user: req.user,
-    });
     try {
       const profile = req.user as any;
-      console.log('[AuthController] googleLogin called', profile);
       const result = await this.authService.googleLogin(profile);
-      console.log('[AuthController] googleLogin succeeded');
 
       const accessMaxAge = 15 * 60 * 1000; // 15 minutes
       const refreshMaxAge = 7 * 24 * 60 * 60 * 1000; // 7 days
@@ -312,7 +306,6 @@ export class AuthController {
 
       return res.redirect(`${process.env.FRONTEND_URL}/auth/callback`);
     } catch (error) {
-      console.log('[AuthController] googleLogin failed', error);
       // Redirect to frontend error page for account linking conflicts etc.
       return res.redirect(
         `${process.env.FRONTEND_URL}/login?error=google_auth_failed`,
