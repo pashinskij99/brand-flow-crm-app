@@ -1,18 +1,11 @@
 import { Strategy } from 'passport-google-oauth20';
 import { PassportStrategy } from '@nestjs/passport';
-import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { GoogleProfile } from '../interfaces/google-profile.interface.js';
 
 @Injectable()
 export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
-  private readonly logger = new Logger(GoogleStrategy.name);
-
-  authenticate(req: any, options: any) {
-    console.log('[GoogleStrategy] authenticate called', { url: req?.url, query: req?.query });
-    return super.authenticate(req, options);
-  }
-
   constructor(private readonly configService: ConfigService) {
     super({
       clientID: configService.getOrThrow<string>('GOOGLE_CLIENT_ID'),
@@ -29,7 +22,6 @@ export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
     profile: any,
     done: (err: Error | null, user?: GoogleProfile | null) => void,
   ): Promise<void> {
-    console.log('[GoogleStrategy] validate called', { accessToken, refreshToken, profile });
     try {
       const googleId = profile.id;
       const email = profile.emails?.[0]?.value;
@@ -59,11 +51,8 @@ export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
         picture,
       };
 
-      console.log('[GoogleStrategy] validate success', googleProfile);
       done(null, googleProfile);
     } catch (error) {
-      console.log('[GoogleStrategy] validate failed', error);
-      this.logger.error('Google strategy validation failed', error);
       done(error as Error);
     }
   }
