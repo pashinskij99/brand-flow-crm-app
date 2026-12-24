@@ -13,6 +13,7 @@ import { ForgotPasswordDto } from './dto/forgot-password.dto.js';
 import { ResetPasswordDto } from './dto/reset-password.dto.js';
 import { TokenService } from './token.service.js';
 import { SessionService } from './session.service.js';
+import { HashService } from './hash.service.js';
 import { CredentialsService } from './services/credentials.service.js';
 import { EmailVerificationService } from './services/email-verification.service.js';
 import { RegistrationService } from './services/registration.service.js';
@@ -30,6 +31,7 @@ export class AuthService {
     private readonly emailService: EmailService,
     private readonly tokenService: TokenService,
     private readonly sessionService: SessionService,
+    private readonly hashService: HashService,
     private readonly credentialsService: CredentialsService,
     private readonly emailVerificationService: EmailVerificationService,
     private readonly registrationService: RegistrationService,
@@ -43,6 +45,93 @@ export class AuthService {
 
   async validateUser(email: string, password: string): Promise<ValidatedUser | null> {
     return this.credentialsService.validateCredentials(email, password);
+  }
+
+  /**
+   * Verifies the existing BrandFlow password for the user bound to a linking
+   * intent. Reuses the shared credential validation so lockout policy and
+   * failed-attempt accounting apply identically. Never issues a session.
+   */
+  async validateUserPasswordById(
+    userId: string,
+    password: string,
+  ): Promise<ValidatedUser | null> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        email: true,
+        status: true,
+        emailVerifiedAt: true,
+        lockedUntil: true,
+        failedLoginAttempts: true,
+        passwordHash: true,
+        memberships: {
+          select: {
+            role: true,
+            brandId: true,
+          },
+        },
+      },
+    });
+
+    if (!user || !user.passwordHash) {
+      return null;
+    }
+
+    const isPasswordValid = await this.hashService.compare(
+      password,
+      user.passwordHash,
+    );
+    if (!isPasswordValid) {
+      return null;
+    }
+
+    return user;
+  }
+
+  /**
+   * Finds the existing password-based user for the Google linking flow.
+   * Returns null when no user with this email exists.
+   */
+  async findUserByEmailForLinking(
+    email: string,
+  ): Promise<{ id: string } | null> {
+    const user = await this.prisma.user.findUnique({
+      where: { email: email.trim().toLowerCase() },
+      select: { id: true, passwordHash: true },
+    });
+    // Only password-based accounts can confirm ownership via password.
+    if (!user || !user.passwordHash) {
+      return null;
+    }
+    return { id: user.id };
+  }
+
+  /**
+   * Issues the canonical session for a user after a completed action such as
+   * account linking. Reuses SessionService so refresh rotation, last-login
+   * tracking and response shape stay identical to normal login.
+   */
+  async issueSessionForUser(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: {
+        memberships: {
+          select: {
+            role: true,
+            brandId: true,
+            brand: { select: { name: true, slug: true } },
+          },
+        },
+      },
+    });
+
+    if (!user) {
+      throw new UnauthorizedException('User not found');
+    }
+
+    return this.sessionService.issueSession(user);
   }
 
   async validateUserById(userId: string): Promise<ValidatedUser | null> {

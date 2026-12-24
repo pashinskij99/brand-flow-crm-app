@@ -11,6 +11,7 @@ import { EmailVerificationService } from './services/email-verification.service.
 import { RegistrationService } from './services/registration.service.js';
 import { PasswordService } from './services/password.service.js';
 import { OAuthService } from './services/oauth.service.js';
+import { AccountLinkingService } from './services/account-linking.service.js';
 import { DatabaseModule } from '../database/database.module.js';
 import { UsersModule } from '../users/users.module.js';
 import { InvitationsModule } from './invitations.module.js';
@@ -55,6 +56,7 @@ import { BrandAuthGuard } from './guards/brand-auth.guard.js';
     RegistrationService,
     PasswordService,
     OAuthService,
+    AccountLinkingService,
     LocalStrategy,
     JwtStrategy,
     GoogleStrategy,

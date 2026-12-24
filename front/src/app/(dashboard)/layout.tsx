@@ -1,4 +1,6 @@
 import { CRMSidebar } from "@/components/crm-sidebar";
+import { DashboardHeader } from "@/components/ui/dashboard-header";
+import { SidebarProvider } from "@/components/ui/sidebar";
 
 export default function DashboardLayout({
   children,
@@ -6,9 +8,12 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex h-screen bg-background">
+    <SidebarProvider className="h-screen w-full">
       <CRMSidebar />
-      <div className="flex-1 flex flex-col overflow-hidden">{children}</div>
-    </div>
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <DashboardHeader />
+        {children}
+      </div>
+    </SidebarProvider>
   );
 }

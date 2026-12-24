@@ -39,3 +39,24 @@ it("forwards the invitation CSRF pair and preserves private response headers", a
   expect(response.headers.get("cache-control")).toContain("no-store");
   expect(response.headers.get("set-cookie")).toContain("HttpOnly");
 });
+
+it("forwards the full search string to the backend on GET", async () => {
+  vi.stubEnv("API_URL", "https://backend.example");
+  const { GET } = await import("./route");
+  const backend = vi.fn().mockResolvedValue(
+    Response.json({ message: "Unauthorized", statusCode: 401 }, { status: 401 }),
+  );
+  vi.stubGlobal("fetch", backend);
+  const request = new NextRequest(
+    "https://app.example/api/auth/google/callback?state=abc&code=4%2F0Ab&iss=https%3A%2F%2Faccounts.google.com&authuser=0",
+    { method: "GET" },
+  );
+  const response = await GET(request, {
+    params: Promise.resolve({ path: ["auth", "google", "callback"] }),
+  });
+  expect(response.status).toBe(401);
+  expect(backend).toHaveBeenCalledWith(
+    "https://backend.example/auth/google/callback?state=abc&code=4%2F0Ab&iss=https%3A%2F%2Faccounts.google.com&authuser=0",
+    expect.objectContaining({ method: "GET", redirect: "manual" }),
+  );
+});

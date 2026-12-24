@@ -25,7 +25,7 @@ async function forwardRequest(
 
   const pathSegments = (await params).path;
   const path = pathSegments.join("/");
-  const backendUrl = `${API_URL}/${path}`;
+  const backendUrl = `${API_URL}/${path}${request.nextUrl.search}`;
 
   const headers: Record<string, string> = {};
 

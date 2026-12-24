@@ -56,6 +56,7 @@ model User {
   refreshTokenSessions RefreshTokenSession[]
   passwordResetTokens PasswordResetToken[]
   accounts      OAuthAccount[]
+  linkingIntents AccountLinkingIntent[]
   ownedBrands   Brand[]     @relation("BrandOwner")
   invitesSent   Invite[]    @relation("InviteInviter")
   invitesAccepted Invite[]  @relation("InviteAccepter")
@@ -74,6 +75,28 @@ model OAuthAccount {
 
   @@unique([provider, providerAccountId])
   @@index([userId])
+}
+
+// Short-lived, single-use intent for linking a verified Google identity to an
+// existing password-based BrandFlow account. The secret is only ever stored
+// as a SHA-256 hash; the plaintext travels solely in a short-lived HttpOnly
+// cookie. Consumed atomically together with OAuthAccount creation.
+model AccountLinkingIntent {
+  id                  String    @id @default(uuid())
+  secretHash          String    @unique
+  userId              String
+  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider            String    @default("GOOGLE")
+  providerAccountId   String
+  sessionFingerprint  String
+  expiresAt           DateTime
+  consumedAt          DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@index([provider, providerAccountId, userId])
+  @@index([userId])
+  @@index([expiresAt])
 }
 
 model RefreshTokenSession {

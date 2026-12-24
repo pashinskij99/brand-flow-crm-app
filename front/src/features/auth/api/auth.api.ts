@@ -82,4 +82,14 @@ export const authApi = {
 
   getSubscription: (brandId: string) =>
     api.get<SubscriptionInfo>(`/brands/${brandId}/subscription`),
+
+  // Google account linking
+  getLinkingStatus: () =>
+    api.get<{ email: string; provider: string }>("/auth/google/link/status"),
+
+  confirmLinking: (data: { password: string }) =>
+    api.post<LoginResponse>("/auth/google/link/confirm", data),
+
+  cancelLinking: () =>
+    api.post<{ message: string }>("/auth/google/link/cancel"),
 };

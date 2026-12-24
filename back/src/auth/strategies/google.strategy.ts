@@ -16,44 +16,40 @@ export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
     });
   }
 
+  // The @nestjs/passport wrapper completes the strategy with the value
+  // returned here (done(null, result)) or with a thrown error
+  // (done(err, null)). Never call done manually to avoid double completion.
   async validate(
-    accessToken: string,
-    refreshToken: string,
+    _accessToken: string,
+    _refreshToken: string,
     profile: any,
-    done: (err: Error | null, user?: GoogleProfile | null) => void,
-  ): Promise<void> {
-    try {
-      const googleId = profile.id;
-      const email = profile.emails?.[0]?.value;
-      const verifiedEmail = profile.emails?.[0]?.verified ?? false;
-      const firstName = profile.name?.givenName ?? '';
-      const lastName = profile.name?.familyName ?? '';
-      const picture = profile.photos?.[0]?.value;
+  ): Promise<GoogleProfile> {
+    const googleId = profile.id;
+    const email = profile.emails?.[0]?.value;
+    const verifiedEmail = profile.emails?.[0]?.verified ?? false;
+    const firstName = profile.name?.givenName ?? '';
+    const lastName = profile.name?.familyName ?? '';
+    const picture = profile.photos?.[0]?.value;
 
-      if (!googleId) {
-        return done(new UnauthorizedException('Missing Google account ID'));
-      }
-
-      if (!email) {
-        return done(new UnauthorizedException('Missing email from Google profile'));
-      }
-
-      if (!verifiedEmail) {
-        return done(new UnauthorizedException('Google email is not verified'));
-      }
-
-      const googleProfile: GoogleProfile = {
-        id: googleId,
-        email: email.toLowerCase().trim(),
-        verifiedEmail,
-        firstName,
-        lastName,
-        picture,
-      };
-
-      done(null, googleProfile);
-    } catch (error) {
-      done(error as Error);
+    if (!googleId) {
+      throw new UnauthorizedException('Missing Google account ID');
     }
+
+    if (!email) {
+      throw new UnauthorizedException('Missing email from Google profile');
+    }
+
+    if (!verifiedEmail) {
+      throw new UnauthorizedException('Google email is not verified');
+    }
+
+    return {
+      id: googleId,
+      email: email.toLowerCase().trim(),
+      verifiedEmail,
+      firstName,
+      lastName,
+      picture,
+    };
   }
 }

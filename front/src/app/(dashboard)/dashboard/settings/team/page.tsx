@@ -167,28 +167,23 @@ export default function TeamPage() {
 
   if (isLoading) {
     return (
-      <div className="flex-1 flex flex-col overflow-hidden">
-        <header className="flex h-16 items-center justify-between border-b border-border bg-background px-6">
-          <h1 className="text-xl font-semibold tracking-tight">Команда</h1>
-        </header>
-        <main className="flex-1 overflow-y-auto p-6 md:px-6 xl:px-8">
-          <Card>
-            <CardContent className="h-32 flex items-center justify-between">
-              <div className="flex flex-col gap-2">
-                <Skeleton className="h-8 w-24" />
-                <Skeleton className="h-4 w-32" />
-              </div>
-              <Skeleton className="h-8 w-8 rounded-full" />
-            </CardContent>
-          </Card>
-        </main>
+      <div className="flex-1 overflow-y-auto p-6 md:px-6 xl:px-8">
+        <Card>
+          <CardContent className="h-32 flex items-center justify-between">
+            <div className="flex flex-col gap-2">
+              <Skeleton className="h-8 w-24" />
+              <Skeleton className="h-4 w-32" />
+            </div>
+            <Skeleton className="h-8 w-8 rounded-full" />
+          </CardContent>
+        </Card>
       </div>
     );
   }
 
   return (
-    <div className="flex-1 flex flex-col overflow-hidden">
-      <header className="flex h-16 items-center justify-between border-b border-border bg-background px-6">
+    <div className="flex-1 overflow-y-auto p-6 md:px-6 xl:px-8">
+      <div className="mb-6 flex items-center justify-between">
         <div className="flex items-center gap-4">
           <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
             Команда
@@ -197,23 +192,20 @@ export default function TeamPage() {
             {seatSummary(subscriptionResponse)}
           </p>
         </div>
-        <div className="flex items-center gap-4">
-          <Button
-            onClick={handleCreateInvitation}
-            disabled={
-              !canManageInvitations ||
-              (subscriptionResponse?.availableSeats === 0 &&
-                !subscriptionResponse?.isUnlimited)
-            }
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            Запросити
-          </Button>
-        </div>
-      </header>
+        <Button
+          onClick={handleCreateInvitation}
+          disabled={
+            !canManageInvitations ||
+            (subscriptionResponse?.availableSeats === 0 &&
+              !subscriptionResponse?.isUnlimited)
+          }
+        >
+          <Plus className="h-4 w-4 mr-2" />
+          Запросити
+        </Button>
+      </div>
 
-      <main className="flex-1 overflow-y-auto p-6 md:px-6 xl:px-8">
-        <section className="mb-16">
+      <section className="mb-16">
           <Card>
             <CardHeader>
               <CardTitle>Учасники</CardTitle>
@@ -405,7 +397,6 @@ export default function TeamPage() {
             </CardContent>
           </Card>
         </section>
-      </main>
 
       <InviteMemberDialog
         brandId={brandId}

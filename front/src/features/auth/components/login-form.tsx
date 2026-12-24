@@ -161,7 +161,7 @@ export function LoginForm({ onAuthenticated }: { onAuthenticated?: () => void } 
         size="lg"
         className="h-11 w-full rounded-lg text-sm"
         onClick={() => {
-          router.push("/api/auth/google");
+          window.location.href = "/api/auth/google";
         }}
         disabled={csrfLoading}
       >

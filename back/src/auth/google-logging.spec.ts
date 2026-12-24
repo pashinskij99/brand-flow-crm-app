@@ -49,7 +49,14 @@ function makeController(
 ): AuthController {
   const authService = { googleLogin } as unknown as AuthService;
   const usersService = {} as unknown as UsersService;
-  return new AuthController(authService, usersService);
+  const accountLinkingService = {
+    createIntent: vi.fn(),
+    peekIntent: vi.fn(),
+    consumeIntentAndLink: vi.fn(),
+    cancelIntent: vi.fn(),
+    cleanupExpiredIntents: vi.fn(),
+  } as any;
+  return new AuthController(authService, usersService, accountLinkingService);
 }
 
 function makeRes() {
@@ -117,16 +124,14 @@ describe('BF-002: no sensitive Google data in logs', () => {
 
   it('validate success path logs nothing sensitive', async () => {
     const strategy = makeStrategy();
-    const done = vi.fn();
 
-    await strategy.validate(
+    const result = await strategy.validate(
       'synthetic-access-token',
       'synthetic-refresh-token',
       syntheticProfile,
-      done,
     );
 
-    expect(done).toHaveBeenCalledWith(null, expect.objectContaining({
+    expect(result).toEqual(expect.objectContaining({
       id: 'google-user-123',
       email: 'leaky@example.com',
     }));
@@ -145,15 +150,13 @@ describe('BF-002: no sensitive Google data in logs', () => {
       { ...syntheticProfile, emails: [{ value: 'leaky@example.com', verified: false }] },
     ];
     for (const profile of cases) {
-      const done = vi.fn();
-      await strategy.validate(
-        'synthetic-access-token',
-        'synthetic-refresh-token',
-        profile,
-        done,
-      );
-      expect(done).toHaveBeenCalled();
-      expect(done.mock.calls[0][0]).toBeInstanceOf(UnauthorizedException);
+      await expect(
+        strategy.validate(
+          'synthetic-access-token',
+          'synthetic-refresh-token',
+          profile,
+        ),
+      ).rejects.toThrow(UnauthorizedException);
     }
 
     const logged = collectLoggedText();
@@ -164,21 +167,19 @@ describe('BF-002: no sensitive Google data in logs', () => {
 
   it('validate cancellation path (thrown nested error) logs nothing sensitive', async () => {
     const strategy = makeStrategy();
-    const done = vi.fn();
     const throwingProfile = {
       get id() {
         throw nestedError;
       },
     };
 
-    await strategy.validate(
-      'synthetic-access-token',
-      'synthetic-refresh-token',
-      throwingProfile,
-      done,
-    );
-
-    expect(done).toHaveBeenCalledWith(nestedError);
+    await expect(
+      strategy.validate(
+        'synthetic-access-token',
+        'synthetic-refresh-token',
+        throwingProfile,
+      ),
+    ).rejects.toThrow('outer failure');
     const logged = collectLoggedText();
     for (const marker of SENSITIVE_MARKERS) {
       expect(logged).not.toContain(marker);
