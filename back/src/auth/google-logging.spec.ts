@@ -56,7 +56,24 @@ function makeController(
     cancelIntent: vi.fn(),
     cleanupExpiredIntents: vi.fn(),
   } as any;
-  return new AuthController(authService, usersService, accountLinkingService);
+  const configService = new ConfigService({
+    JWT_ACCESS_EXPIRES_IN: '15m',
+    JWT_REFRESH_EXPIRES_IN: '7d',
+  });
+  const oauthContinuationService = {
+    createContinuation: vi.fn(),
+    peekContinuation: vi.fn(),
+    consumeContinuation: vi.fn(),
+    cancelContinuation: vi.fn(),
+    cleanupExpiredContinuations: vi.fn(),
+  } as any;
+  return new AuthController(
+    authService,
+    usersService,
+    accountLinkingService,
+    oauthContinuationService,
+    configService,
+  );
 }
 
 function makeRes() {

@@ -8,6 +8,7 @@ import { Request, Response, NextFunction } from 'express';
 import session from 'express-session';
 import { ConfigService } from '@nestjs/config';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter.js';
+import { OauthSessionStore } from './common/security/session/oauth-session-store.js';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -25,10 +26,16 @@ async function bootstrap() {
 
   const configService = app.get(ConfigService);
 
+  // BF-058: shared PostgreSQL OAuth session store across workers.
+  // Fail closed: if the store cannot be created, bootstrap fails and no
+  // application session is ever issued without verified state.
+  const oauthSessionStore = app.get(OauthSessionStore);
+
   app.use(
     session({
       name: 'oauth_session',
       secret: configService.getOrThrow<string>('SESSION_SECRET'),
+      store: oauthSessionStore.getStore(),
       resave: false,
       saveUninitialized: false,
       cookie: {

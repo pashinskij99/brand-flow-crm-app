@@ -129,4 +129,89 @@ describe('Team query hooks', () => {
       TEAM_QUERY_KEYS.members('brand-2'),
     );
   });
+
+  // BF-003: team reads are OWNER-only. The hooks must stay disabled for
+  // non-owners so no restricted request is ever issued.
+  it('does not fetch members when the owner gate is disabled', async () => {
+    const { Wrapper } = createWrapper();
+
+    renderHook(() => useTeamMembers('brand-1', false), { wrapper: Wrapper });
+
+    expect(getTeamMembers).not.toHaveBeenCalled();
+  });
+
+  it('does not fetch invitations or subscription when the owner gate is disabled', async () => {
+    const { Wrapper } = createWrapper();
+
+    renderHook(() => useInvitations('brand-1', false), { wrapper: Wrapper });
+    renderHook(() => useSubscription('brand-1', false), { wrapper: Wrapper });
+
+    expect(getInvitations).not.toHaveBeenCalled();
+    expect(getSubscription).not.toHaveBeenCalled();
+  });
+
+  it('fetches for an owner when the gate is enabled', async () => {
+    getTeamMembers.mockResolvedValue({ data: [] });
+    const { Wrapper } = createWrapper();
+
+    const { result } = renderHook(() => useTeamMembers('brand-1', true), {
+      wrapper: Wrapper,
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(getTeamMembers).toHaveBeenCalledWith('brand-1');
+  });
+
+  it('a server denial (403) is terminal and does not trigger a refresh', async () => {
+    const { AxiosError } = await import('axios');
+    const denial = new AxiosError(
+      'forbidden',
+      '403',
+      undefined,
+      undefined,
+      { status: 403, data: {}, headers: {}, config: { url: '/brands/brand-1/members' } } as never,
+    );
+    getTeamMembers.mockRejectedValue(denial);
+    const { Wrapper } = createWrapper();
+
+    const { result } = renderHook(() => useTeamMembers('brand-1', true), {
+      wrapper: Wrapper,
+    });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.error).toBe(denial);
+    // retry: false in the test client mirrors the page contract: a 403
+    // is never retried, so no refresh loop can occur.
+    expect(getTeamMembers).toHaveBeenCalledTimes(1);
+  });
+
+  it('a closed owner gate issues no new request after a role downgrade', async () => {
+    getTeamMembers.mockResolvedValue({ data: [{ id: 'u1' }] });
+    const { Wrapper, queryClient } = createWrapper();
+
+    // Owner fetches and caches the roster.
+    const owner = renderHook(() => useTeamMembers('brand-1', true), {
+      wrapper: Wrapper,
+    });
+    await waitFor(() => expect(owner.result.current.isSuccess).toBe(true));
+    expect(
+      queryClient.getQueryData(TEAM_QUERY_KEYS.members('brand-1')),
+    ).toBeDefined();
+
+    // Role downgrade: the gate closes; the hook must not refetch. The
+    // team page additionally removes the cached entries (see the page
+    // component), so stale owner data is never rendered.
+    const downgraded = renderHook(() => useTeamMembers('brand-1', false), {
+      wrapper: Wrapper,
+    });
+
+    expect(downgraded.result.current.fetchStatus).toBe('idle');
+    expect(getTeamMembers).toHaveBeenCalledTimes(1);
+
+    // The page's cache-clear effect removes the cached roster.
+    queryClient.removeQueries({ queryKey: TEAM_QUERY_KEYS.members('brand-1') });
+    expect(
+      queryClient.getQueryData(TEAM_QUERY_KEYS.members('brand-1')),
+    ).toBeUndefined();
+  });
 });

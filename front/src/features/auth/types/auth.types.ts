@@ -10,7 +10,6 @@ export interface RegisterRequest {
   password: string;
   firstName: string;
   lastName: string;
-  brandName: string;
 }
 
 export interface LoginRequest {
@@ -32,12 +31,35 @@ export interface AuthResponse {
 }
 
 export interface RegisterResponse extends AuthResponse {
+  outcome: 'EMAIL_VERIFICATION_REQUIRED';
   userId: string;
 }
 
 export interface LoginResponse {
+  outcome: 'AUTHENTICATED' | 'EMAIL_VERIFICATION_REQUIRED';
   user: AuthenticatedUser;
 }
+
+/**
+ * Structured authentication outcome returned by the backend after
+ * registration or login.
+ *
+ * - AUTHENTICATED: regular access/refresh tokens issued; user is fully
+ *   authenticated.
+ * - EMAIL_VERIFICATION_REQUIRED: user is pending email verification and
+ *   only holds a restricted verification session (HttpOnly cookie). No
+ *   regular tokens are issued; the user must verify their email before
+ *   accessing authenticated pages.
+ */
+export type AuthenticationOutcome =
+  | {
+      outcome: 'AUTHENTICATED';
+      user: AuthenticatedUser;
+    }
+  | {
+      outcome: 'EMAIL_VERIFICATION_REQUIRED';
+      user: AuthenticatedUser;
+    };
 
 export interface MeResponse {
   id: string;
@@ -247,4 +269,51 @@ export interface SubscriptionInfo {
   usedSeats: number;
   availableSeats: number;
   isUnlimited: boolean;
+}
+
+// Onboarding types — mirror the backend onboarding.enums.ts and
+// onboarding-response.dto.ts contracts exactly.
+
+export type OnboardingStep =
+  | 'VERIFY_EMAIL'
+  | 'CREATE_BRAND'
+  | 'CONNECT_NOVA_POSHTA'
+  | 'CONNECT_INSTAGRAM'
+  | 'COMPLETED';
+
+export type OnboardingStepStatus = 'PENDING' | 'COMPLETED' | 'SKIPPED' | 'UNAVAILABLE';
+
+export interface OnboardingStepDto {
+  step: OnboardingStep;
+  status: OnboardingStepStatus;
+}
+
+/** GET /onboarding/status */
+export interface UserOnboardingStatusResponse {
+  completed: boolean;
+  currentStep: OnboardingStep;
+  canSkip: boolean;
+  steps: OnboardingStepDto[];
+}
+
+/** GET /brands/:brandId/onboarding */
+export interface BrandOnboardingResponse {
+  brandId: string;
+  completedAt: string | null;
+  completed: boolean;
+  currentStep: OnboardingStep;
+  steps: OnboardingStepDto[];
+}
+
+/** POST /brands */
+export interface CreateBrandRequest {
+  name: string;
+}
+
+/** POST /brands response */
+export interface BrandResponse {
+  id: string;
+  name: string;
+  slug: string;
+  role: 'OWNER' | 'MANAGER' | 'MEMBER';
 }

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { isAxiosError } from "axios";
 import { useRouter } from "next/navigation";
 import { useLoginForm } from "../hooks/use-login";
 import { useCsrfToken } from "../api/auth.queries";
@@ -19,7 +20,6 @@ import {
   InputGroupAddon,
   InputGroupInput,
 } from "@/components/ui/input-group";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { Separator } from "@/components/ui/separator";
 import { ArrowUpRight, Eye, EyeOff, Mail } from "lucide-react";
@@ -27,10 +27,38 @@ import { ArrowUpRight, Eye, EyeOff, Mail } from "lucide-react";
 const LoginFormSchema = z.object({
   email: z.string().email("Некоректна електронна пошта").trim().toLowerCase(),
   password: z.string().min(1, "Пароль обов’язковий"),
-  remember: z.boolean(),
 });
 
 type LoginFormValues = z.infer<typeof LoginFormSchema>;
+
+/** Maps backend login errors to clear Ukrainian messages. */
+function resolveLoginError(error: unknown): string {
+  if (isAxiosError(error)) {
+    const status = error.response?.status;
+    const data = error.response?.data as { message?: string | string[] } | undefined;
+    const message = data?.message;
+    const text = Array.isArray(message) ? message[0] : message;
+
+    if (status === 401) {
+      // Covers invalid credentials and unverified email — the backend
+      // returns a generic 401 for both.
+      return "Неправильний email або пароль. Якщо ви щойно зареєструвалися, підтвердіть пошту за посиланням із листа.";
+    }
+    if (status === 403) {
+      return "Вхід заборонено. Спробуйте оновити сторінку та увійти знову.";
+    }
+    if (status === 429) {
+      return "Забагато спроб входу. Зачекайте кілька хвилин і спробуйте знову.";
+    }
+    if (status !== undefined && status >= 500) {
+      return "Сервер тимчасово недоступний. Спробуйте пізніше.";
+    }
+    if (text) {
+      return text;
+    }
+  }
+  return "Не вдалося увійти. Перевірте з'єднання та спробуйте ще раз.";
+}
 
 export function LoginForm({ onAuthenticated }: { onAuthenticated?: () => void } = {}) {
   const { login, isPending, error } = useLoginForm();
@@ -42,7 +70,6 @@ export function LoginForm({ onAuthenticated }: { onAuthenticated?: () => void } 
     defaultValues: {
       email: "",
       password: "",
-      remember: true,
     },
   });
 
@@ -110,21 +137,12 @@ export function LoginForm({ onAuthenticated }: { onAuthenticated?: () => void } 
         </Field>
       </FieldGroup>
 
-      <div className="flex items-center justify-between">
-        <label
-          htmlFor="remember"
-          className="flex cursor-pointer items-center gap-2 text-sm font-normal text-foreground"
-        >
-          <Checkbox
-            id="remember"
-            checked={form.watch("remember")}
-            onCheckedChange={(checked) =>
-              form.setValue("remember", checked === true)
-            }
-            disabled={isPending || csrfLoading}
-          />
-          Запам’ятати мене
-        </label>
+      {/* No "Запам’ятати мене" control: no approved remember-me policy
+          exists, so the flag would be a misleading no-op. Session
+          lifetimes stay at the configured defaults. Reversible: restore
+          the checkbox once a policy is approved and wired through the
+          DTO, session creation and rotation. */}
+      <div className="flex items-center justify-end">
         <button
           type="button"
           onClick={() => router.push("/auth/forgot-password")}
@@ -139,7 +157,7 @@ export function LoginForm({ onAuthenticated }: { onAuthenticated?: () => void } 
         <Alert variant="destructive">
           <AlertTitle>Помилка входу</AlertTitle>
           <AlertDescription>
-            {error instanceof Error ? error.message : "Не вдалося увійти. Спробуйте ще раз."}
+            {resolveLoginError(error)}
           </AlertDescription>
         </Alert>
       )}

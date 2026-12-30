@@ -9,14 +9,6 @@ import { EmailVerificationService } from './email-verification.service.js';
 import { EmailService } from '../email.service.js';
 import { RegisterDto } from '../dto/register.dto.js';
 
-function slugify(name: string): string {
-  return name
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-}
-
 @Injectable()
 export class RegistrationService {
   private readonly logger = new Logger(RegistrationService.name);
@@ -36,11 +28,6 @@ export class RegistrationService {
       throw new ConflictException('Password cannot be the same as email');
     }
 
-    const slug = slugify(dto.brandName);
-    if (!slug) {
-      throw new ConflictException('Invalid brand name');
-    }
-
     // Check email availability
     const existingUser = await this.prisma.user.findUnique({
       where: { email },
@@ -50,64 +37,32 @@ export class RegistrationService {
       throw new ConflictException('User with this email already exists');
     }
 
-    // Check brand slug availability
-    const existingBrand = await this.prisma.brand.findUnique({
-      where: { slug },
-    });
-
-    if (existingBrand) {
-      throw new ConflictException('Brand with this name already exists');
-    }
-
     const passwordHash = await this.hashService.hash(dto.password);
     const { token, tokenHash, expiresAt } =
       this.emailVerificationService.prepareVerificationData();
     const now = new Date();
 
-    // Create user, brand, and OWNER membership atomically.
+    // Create user only. Brand and membership are created separately during
+    // brand onboarding; registration does not provision a brand.
     // Handle Prisma unique constraint violations for concurrent registrations.
-    let result;
+    let user;
     try {
-      result = await this.prisma.$transaction(async (tx) => {
-        const user = await tx.user.create({
-          data: {
-            email,
-            passwordHash,
-            firstName: dto.firstName,
-            lastName: dto.lastName,
-            status: 'PENDING_VERIFICATION',
-            verificationToken: tokenHash,
-            verificationTokenExpiresAt: expiresAt,
-            verificationTokenSentAt: now,
-          },
-        });
-
-        const brand = await tx.brand.create({
-          data: {
-            name: dto.brandName,
-            slug,
-            owner: {
-              connect: { id: user.id },
-            },
-          },
-        });
-
-        await tx.membership.create({
-          data: {
-            userId: user.id,
-            brandId: brand.id,
-            role: 'OWNER',
-          },
-        });
-
-        return { user, brand };
+      user = await this.prisma.user.create({
+        data: {
+          email,
+          passwordHash,
+          firstName: dto.firstName,
+          lastName: dto.lastName,
+          status: 'PENDING_VERIFICATION',
+          verificationToken: tokenHash,
+          verificationTokenExpiresAt: expiresAt,
+          verificationTokenSentAt: now,
+        },
       });
     } catch (error) {
       const prismaError = error as { code?: string };
       if (prismaError.code === 'P2002') {
-        throw new ConflictException(
-          'User with this email already exists or brand name is already taken',
-        );
+        throw new ConflictException('User with this email already exists');
       }
       throw error;
     }
@@ -127,7 +82,8 @@ export class RegistrationService {
     return {
       message:
         'Registration successful. Please check your email to verify your account.',
-      userId: result.user.id,
+      userId: user.id,
+      email: user.email,
     };
   }
 }

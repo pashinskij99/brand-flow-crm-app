@@ -27,7 +27,4 @@ export class RegisterDto {
   })
   password: string;
 
-  @IsString()
-  @IsNotEmpty()
-  brandName: string;
 }

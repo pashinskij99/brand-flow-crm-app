@@ -28,6 +28,7 @@ const makeUser = (overrides: Record<string, any> = {}) => ({
   email: 'invitee@example.com',
   status: 'ACTIVE',
   emailVerifiedAt: new Date(),
+  onboardingCompletedAt: null,
   lockedUntil: null,
   ...overrides
 });
@@ -47,7 +48,7 @@ describe('InvitationAcceptanceService.acceptInvitation', () => {
         findFirst: vi.fn(),
         create: vi.fn(),
       },
-      user: { findUnique: vi.fn() },
+      user: { findUnique: vi.fn(), update: vi.fn() },
       $transaction: vi.fn(async (fn: any) => fn(prisma)),
     };
     subscriptionService = {
@@ -221,6 +222,41 @@ describe('InvitationAcceptanceService.acceptInvitation', () => {
       });
       expect(prisma.membership.create).not.toHaveBeenCalled();
       expect(prisma.invite.update).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe('user-level onboarding completion', () => {
+    it('completes user onboarding without creating an additional brand', async () => {
+      const invite = makeInvite();
+      const user = makeUser({ onboardingCompletedAt: null });
+      prisma.invite.findUnique.mockResolvedValueOnce(invite).mockResolvedValueOnce(invite);
+      prisma.user.findUnique.mockResolvedValue(user);
+      prisma.membership.findFirst.mockResolvedValue(null);
+      prisma.membership.create.mockResolvedValue({ id: 'membership-1', role: 'MEMBER' });
+      prisma.invite.update.mockResolvedValue({ id: 'invite-1' });
+
+      await service.acceptInvitation('accept-token', 'user-1');
+
+      expect(prisma.user.update).toHaveBeenCalledWith({
+        where: { id: 'user-1' },
+        data: { onboardingCompletedAt: expect.any(Date) },
+      });
+      expect(prisma.brand).toBeUndefined();
+    });
+
+    it('does not overwrite existing onboarding progress', async () => {
+      const invite = makeInvite();
+      const existing = new Date('2026-01-01');
+      const user = makeUser({ onboardingCompletedAt: existing });
+      prisma.invite.findUnique.mockResolvedValueOnce(invite).mockResolvedValueOnce(invite);
+      prisma.user.findUnique.mockResolvedValue(user);
+      prisma.membership.findFirst.mockResolvedValue(null);
+      prisma.membership.create.mockResolvedValue({ id: 'membership-1', role: 'MEMBER' });
+      prisma.invite.update.mockResolvedValue({ id: 'invite-1' });
+
+      await service.acceptInvitation('accept-token', 'user-1');
+
+      expect(prisma.user.update).not.toHaveBeenCalled();
     });
   });
 

@@ -16,7 +16,7 @@ export default function RegisterPage() {
             Створіть акаунт
           </h1>
           <p className="mt-1.5 mb-6 text-sm text-muted-foreground">
-            Зареєструйте свій бренд у BrandFlow.
+            Створіть акаунт у BrandFlow.
           </p>
           <RegisterForm />
         </div>

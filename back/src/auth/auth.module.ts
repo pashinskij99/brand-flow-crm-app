@@ -12,6 +12,7 @@ import { RegistrationService } from './services/registration.service.js';
 import { PasswordService } from './services/password.service.js';
 import { OAuthService } from './services/oauth.service.js';
 import { AccountLinkingService } from './services/account-linking.service.js';
+import { OauthContinuationService } from './services/oauth-continuation.service.js';
 import { DatabaseModule } from '../database/database.module.js';
 import { UsersModule } from '../users/users.module.js';
 import { InvitationsModule } from './invitations.module.js';
@@ -20,18 +21,25 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { LocalStrategy } from './strategies/local.strategy.js';
 import { JwtStrategy } from './strategies/jwt.strategy.js';
 import { GoogleStrategy } from './strategies/google.strategy.js';
+import { VerificationStrategy } from './strategies/verification.strategy.js';
 import { LocalAuthGuard } from './guards/local-auth.guard.js';
 import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
 import { GoogleAuthGuard } from './guards/google-auth.guard.js';
 import { GoogleAuthCallbackGuard } from './guards/google-auth.guard.js';
+import { VerificationAuthGuard } from './guards/verification-auth.guard.js';
 import { BrandAuthGuard } from './guards/brand-auth.guard.js';
+import { AppThrottlerModule } from '../common/security/throttler/throttler.module.js';
+import { InvitationsContinuationController } from './invitations-continuation.controller.js';
+import { OauthSessionModule } from '../common/security/session/oauth-session.module.js';
 
 @Module({
   imports: [
     ConfigModule,
+    AppThrottlerModule,
     DatabaseModule,
     UsersModule,
     InvitationsModule,
+    OauthSessionModule,
     JwtModule.registerAsync({
       imports: [ConfigModule],
       useFactory: async (configService: ConfigService) => ({
@@ -43,7 +51,7 @@ import { BrandAuthGuard } from './guards/brand-auth.guard.js';
       inject: [ConfigService],
     }),
   ],
-  controllers: [AuthController],
+  controllers: [AuthController, InvitationsContinuationController],
   providers: [
     AuthService,
     EmailService,
@@ -57,13 +65,16 @@ import { BrandAuthGuard } from './guards/brand-auth.guard.js';
     PasswordService,
     OAuthService,
     AccountLinkingService,
+    OauthContinuationService,
     LocalStrategy,
     JwtStrategy,
     GoogleStrategy,
+    VerificationStrategy,
     LocalAuthGuard,
     JwtAuthGuard,
     GoogleAuthGuard,
     GoogleAuthCallbackGuard,
+    VerificationAuthGuard,
     BrandAuthGuard,
   ],
 })

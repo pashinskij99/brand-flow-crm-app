@@ -5,6 +5,7 @@ import {
   HttpCode,
   HttpStatus,
   Get,
+  Header,
   Req,
   Res,
   UseGuards,
@@ -12,49 +13,50 @@ import {
   ConflictException,
   Logger,
 } from '@nestjs/common';
-import { Throttle } from '@nestjs/throttler';
+import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
+import { ConfigService } from '@nestjs/config';
 import { AuthService } from './auth.service.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { VerifyEmailDto } from './dto/verify-email.dto.js';
-import { ResendVerificationDto } from './dto/resend-verification.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { ForgotPasswordDto } from './dto/forgot-password.dto.js';
 import { ResetPasswordDto } from './dto/reset-password.dto.js';
 import { ConfirmLinkingDto } from './dto/link-google.dto.js';
+import { ChangePasswordDto } from './dto/change-password.dto.js';
 import { Public } from './decorators/public.decorator.js';
 import { LocalAuthGuard } from './guards/local-auth.guard.js';
 import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
 import { GoogleAuthGuard } from './guards/google-auth.guard.js';
 import { GoogleAuthCallbackGuard } from './guards/google-auth.guard.js';
+import { GoogleOverlapGuard } from './guards/google-overlap.guard.js';
+import { VerificationAuthGuard } from './guards/verification-auth.guard.js';
 import { ValidatedUser } from './auth.types.js';
 import { UsersService } from '../users/users.service.js';
 import { AccountLinkingService } from './services/account-linking.service.js';
+import { OauthContinuationService } from './services/oauth-continuation.service.js';
 import { randomBytes } from 'node:crypto';
 import type { Request, Response } from 'express';
+import {
+  REFRESH_TOKEN_COOKIE,
+  REFRESH_COOKIE_PATH,
+  setSessionCookies,
+  setVerificationCookie,
+  clearSessionCookies,
+  getClearCookieOptions,
+} from '../common/security/cookies/auth-session-cookies.js';
+import { buildSessionLifetimePolicy } from './session-lifetime.policy.js';
 
-const ACCESS_TOKEN_COOKIE = 'access_token';
-const REFRESH_TOKEN_COOKIE = 'refresh_token';
 const CSRF_TOKEN_COOKIE = 'csrf_token';
 const LINKING_SECRET_COOKIE = 'google_link_secret';
 const LINKING_FINGERPRINT_COOKIE = 'google_link_fp';
 
 const LINKING_COOKIE_TTL_MS = 10 * 60 * 1000; // matches intent TTL
 
+const CONTINUATION_SECRET_COOKIE = 'invite_continuation_secret';
+const CONTINUATION_FINGERPRINT_COOKIE = 'invite_continuation_fp';
+const CONTINUATION_COOKIE_PATH = '/api/invitations';
+
 type SameSite = boolean | 'none' | 'lax' | 'strict';
-
-function getCookieConfig(maxAge: number, path: string) {
-  const isProduction = process.env.NODE_ENV === 'production';
-  const domain = process.env.COOKIE_DOMAIN || undefined;
-
-  return {
-    httpOnly: true,
-    secure: isProduction,
-    sameSite: (isProduction ? 'none' : 'lax') as SameSite,
-    path,
-    maxAge,
-    ...(domain ? { domain } : {}),
-  };
-}
 
 /**
  * Server-generated browser binding for the linking flow. The fingerprint
@@ -69,22 +71,75 @@ function resolveLinkingFingerprint(req: Request): string {
   return fp;
 }
 
+/**
+ * Server-generated browser binding for the invitation continuation flow.
+ * The fingerprint cookie is HttpOnly and opaque; the continuation stores
+ * its hash. Neither IP nor User-Agent is used, per the approved binding
+ * policy.
+ */
+function resolveContinuationFingerprint(req: Request): string {
+  let fp = req.cookies?.[CONTINUATION_FINGERPRINT_COOKIE] as string | undefined;
+  if (!fp || typeof fp !== 'string' || fp.length < 32) {
+    fp = randomBytes(32).toString('hex');
+  }
+  return fp;
+}
+
 @Controller('auth')
+// Class-level ThrottlerGuard runs before every method guard, so the
+// declared @Throttle limits (login, refresh, register, verification,
+// recovery, linking) are enforced before credentials are even checked.
+@UseGuards(ThrottlerGuard)
 export class AuthController {
   private readonly logger = new Logger(AuthController.name);
+
+  // Shared validated lifetime policy: every session cookie maxAge is
+  // derived from the configured JWT TTLs, never hardcoded.
+  private readonly sessionLifetimes = {
+    accessMaxAgeMs: 0,
+    refreshMaxAgeMs: 0,
+  };
 
   constructor(
     private readonly authService: AuthService,
     private readonly usersService: UsersService,
     private readonly accountLinkingService: AccountLinkingService,
-  ) {}
+    private readonly oauthContinuationService: OauthContinuationService,
+    configService: ConfigService,
+  ) {
+    const policy = buildSessionLifetimePolicy(configService);
+    this.sessionLifetimes = {
+      accessMaxAgeMs: policy.accessCookieMaxAgeMs,
+      refreshMaxAgeMs: policy.refreshCookieMaxAgeMs,
+    };
+  }
 
   @Public()
   @Post('register')
   @HttpCode(HttpStatus.CREATED)
   @Throttle({ default: { limit: 3, ttl: 3600_000 } })
-  async register(@Body() dto: RegisterDto) {
-    return this.authService.register(dto);
+  async register(
+    @Body() dto: RegisterDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.authService.register(dto);
+
+    // Immediately establish the restricted verification session so the
+    // user can verify without logging in again. The verification email
+    // has already been sent by the registration service.
+    const { token, expiresAt } =
+      await this.authService.issueVerificationSession(result.userId);
+    setVerificationCookie(
+      res,
+      token,
+      expiresAt.getTime() - Date.now(),
+    );
+
+    return {
+      outcome: 'EMAIL_VERIFICATION_REQUIRED',
+      message: result.message,
+      userId: result.userId,
+    };
   }
 
   @Public()
@@ -106,21 +161,26 @@ export class AuthController {
       req.ip,
     );
 
-    const accessMaxAge = 15 * 60 * 1000; // 15 minutes
-    const refreshMaxAge = 7 * 24 * 60 * 60 * 1000; // 7 days
+    if (result.outcome === 'EMAIL_VERIFICATION_REQUIRED') {
+      // Pending users get only the restricted verification session in
+      // its own HttpOnly cookie; no regular access or refresh tokens.
+      setVerificationCookie(
+        res,
+        result.verificationToken,
+        result.expiresAt.getTime() - Date.now(),
+      );
+      return {
+        outcome: result.outcome,
+        user: result.user,
+      };
+    }
 
-    res.cookie(
-      ACCESS_TOKEN_COOKIE,
-      result.tokens.accessToken,
-      getCookieConfig(accessMaxAge, '/'),
-    );
-    res.cookie(
-      REFRESH_TOKEN_COOKIE,
-      result.tokens.refreshToken,
-      getCookieConfig(refreshMaxAge, '/auth/refresh'),
-    );
+    setSessionCookies(res, result.tokens, this.sessionLifetimes);
 
-    return { user: result.user };
+    return {
+      outcome: result.outcome,
+      user: result.user,
+    };
   }
 
   @Public()
@@ -134,32 +194,16 @@ export class AuthController {
     const refreshToken = req.cookies?.[REFRESH_TOKEN_COOKIE];
 
     if (!refreshToken) {
-      res.clearCookie(REFRESH_TOKEN_COOKIE, {
-        path: '/auth/refresh',
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: (process.env.NODE_ENV === 'production'
-          ? 'none'
-          : 'lax') as SameSite,
-      });
+      res.clearCookie(
+        REFRESH_TOKEN_COOKIE,
+        getClearCookieOptions(REFRESH_COOKIE_PATH),
+      );
       throw new UnauthorizedException('Missing refresh token');
     }
 
     const result = await this.authService.refresh(refreshToken);
 
-    const accessMaxAge = 15 * 60 * 1000;
-    const refreshMaxAge = 7 * 24 * 60 * 60 * 1000;
-
-    res.cookie(
-      ACCESS_TOKEN_COOKIE,
-      result.tokens.accessToken,
-      getCookieConfig(accessMaxAge, '/'),
-    );
-    res.cookie(
-      REFRESH_TOKEN_COOKIE,
-      result.tokens.refreshToken,
-      getCookieConfig(refreshMaxAge, '/auth/refresh'),
-    );
+    setSessionCookies(res, result.tokens, this.sessionLifetimes);
 
     return { user: result.user };
   }
@@ -169,28 +213,28 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const refreshToken = req.cookies?.[REFRESH_TOKEN_COOKIE];
+
+    let revoked = false;
     if (refreshToken) {
+      // Await revocation. Credential-level problems (malformed,
+      // expired, unknown token) resolve to a no-op; infrastructure
+      // failures propagate through the safe error handler so the
+      // response can never claim a revocation that did not happen.
       await this.authService.logout(refreshToken);
+      revoked = true;
     }
 
-    res.clearCookie(ACCESS_TOKEN_COOKIE, {
-      path: '/',
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: (process.env.NODE_ENV === 'production'
-        ? 'none'
-        : 'lax') as SameSite,
-    });
-    res.clearCookie(REFRESH_TOKEN_COOKIE, {
-      path: '/auth/refresh',
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: (process.env.NODE_ENV === 'production'
-        ? 'none'
-        : 'lax') as SameSite,
-    });
+    // Cookies are cleared for current and legacy paths regardless, so
+    // the browser never keeps credentials after logout. With no
+    // refresh credential the logout is local cleanup only.
+    clearSessionCookies(res);
 
-    return { message: 'Logged out successfully' };
+    return {
+      message: revoked
+        ? 'Logged out successfully'
+        : 'Logged out locally; no session credential was presented',
+      revoked,
+    };
   }
 
   @UseGuards(JwtAuthGuard)
@@ -203,22 +247,7 @@ export class AuthController {
     const user = req.user as any;
     await this.authService.logoutAll(user.id);
 
-    res.clearCookie(ACCESS_TOKEN_COOKIE, {
-      path: '/',
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: (process.env.NODE_ENV === 'production'
-        ? 'none'
-        : 'lax') as SameSite,
-    });
-    res.clearCookie(REFRESH_TOKEN_COOKIE, {
-      path: '/auth/refresh',
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: (process.env.NODE_ENV === 'production'
-        ? 'none'
-        : 'lax') as SameSite,
-    });
+    clearSessionCookies(res);
 
     return { message: 'Logged out from all devices' };
   }
@@ -236,30 +265,48 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   async changePassword(
     @Req() req: Request,
-    @Body() dto: { currentPassword: string; newPassword: string },
+    @Body() dto: ChangePasswordDto,
+    @Res({ passthrough: true }) res: Response,
   ) {
     const user = req.user as any;
-    return this.authService.changePassword(
+    const result = await this.authService.changePassword(
       user.id,
       dto.currentPassword,
       dto.newPassword,
     );
+
+    // All refresh sessions were revoked in the same transaction; clear
+    // the browser's session cookies so the user must sign in again.
+    clearSessionCookies(res);
+
+    return result;
   }
 
-  @Public()
+  @UseGuards(VerificationAuthGuard)
   @Post('verify-email')
   @HttpCode(HttpStatus.OK)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  async verifyEmail(@Body() dto: VerifyEmailDto) {
-    return this.authService.verifyEmail(dto);
+  async verifyEmail(@Req() req: Request, @Body() dto: VerifyEmailDto) {
+    const user = req.user as any;
+    return this.authService.completeVerification(user.id, dto.token);
   }
 
-  @Public()
+  @UseGuards(VerificationAuthGuard)
+  @Get('verification-status')
+  @Header('Cache-Control', 'private, no-store')
+  @HttpCode(HttpStatus.OK)
+  async verificationStatus(@Req() req: Request) {
+    const user = req.user as any;
+    return this.authService.getVerificationStatus(user.id);
+  }
+
+  @UseGuards(VerificationAuthGuard)
   @Post('resend-verification')
   @HttpCode(HttpStatus.OK)
   @Throttle({ default: { limit: 3, ttl: 3600_000 } })
-  async resendVerification(@Body() dto: ResendVerificationDto) {
-    return this.authService.resendVerification(dto);
+  async resendVerification(@Req() req: Request) {
+    const user = req.user as any;
+    return this.authService.resendVerification(user.id);
   }
 
   @Public()
@@ -280,8 +327,19 @@ export class AuthController {
 
   @Public()
   @Get('google')
-  @UseGuards(GoogleAuthGuard)
+  @UseGuards(GoogleOverlapGuard, GoogleAuthGuard)
   async googleAuth(@Req() _req: Request) {
+  }
+
+  /**
+   * BF-061: dedicated Google start for an invited user with an active
+   * continuation. Requires a valid continuation secret cookie; otherwise
+   * falls through to ordinary Google login.
+   */
+  @Public()
+  @Get('google/invitation')
+  @UseGuards(GoogleOverlapGuard, GoogleAuthGuard)
+  async googleAuthInvitation(@Req() _req: Request) {
   }
 
   @Public()
@@ -325,19 +383,33 @@ export class AuthController {
       );
     }
 
-    const accessMaxAge = 15 * 60 * 1000; // 15 minutes
-    const refreshMaxAge = 7 * 24 * 60 * 60 * 1000; // 7 days
+    // BF-061: if an invitation continuation is in progress, redeem it
+    // and redirect to the fixed review page. Otherwise proceed with the
+    // ordinary post-auth resolver.
+    const secret = req.cookies?.[CONTINUATION_SECRET_COOKIE] as string | undefined;
+    if (secret) {
+      const fingerprint = resolveContinuationFingerprint(req);
+      try {
+        await this.oauthContinuationService.consumeContinuation(
+          secret,
+          fingerprint,
+        );
+        // Clear continuation cookies on terminal redemption.
+        res.clearCookie(CONTINUATION_SECRET_COOKIE, {
+          path: CONTINUATION_COOKIE_PATH,
+        });
+        res.clearCookie(CONTINUATION_FINGERPRINT_COOKIE, {
+          path: CONTINUATION_COOKIE_PATH,
+        });
+        return res.redirect(`${process.env.FRONTEND_URL}/invite/review`);
+      } catch {
+        // Invalid/expired/replayed continuation: fail closed, fall
+        // through to ordinary login without granting membership.
+        this.logger.error('invitation_continuation_redeem_failed');
+      }
+    }
 
-    res.cookie(
-      ACCESS_TOKEN_COOKIE,
-      result.tokens.accessToken,
-      getCookieConfig(accessMaxAge, '/'),
-    );
-    res.cookie(
-      REFRESH_TOKEN_COOKIE,
-      result.tokens.refreshToken,
-      getCookieConfig(refreshMaxAge, '/auth/refresh'),
-    );
+    setSessionCookies(res, result.tokens, this.sessionLifetimes);
 
     return res.redirect(`${process.env.FRONTEND_URL}/auth/callback`);
   }
@@ -461,18 +533,7 @@ export class AuthController {
       path: '/auth/google/link',
     });
 
-    const accessMaxAge = 15 * 60 * 1000;
-    const refreshMaxAge = 7 * 24 * 60 * 60 * 1000;
-    res.cookie(
-      ACCESS_TOKEN_COOKIE,
-      result.tokens.accessToken,
-      getCookieConfig(accessMaxAge, '/'),
-    );
-    res.cookie(
-      REFRESH_TOKEN_COOKIE,
-      result.tokens.refreshToken,
-      getCookieConfig(refreshMaxAge, '/auth/refresh'),
-    );
+    setSessionCookies(res, result.tokens, this.sessionLifetimes);
 
     return { user: result.user };
   }

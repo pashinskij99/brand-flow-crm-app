@@ -130,6 +130,34 @@ describe('OAuthService.authenticateGoogle', () => {
       expect(result.emailVerifiedAt).toBeDefined();
     });
 
+    it('creates a new user without brand, membership or completed onboarding', async () => {
+      prisma.oAuthAccount.findUnique.mockResolvedValue(null);
+      prisma.user.findUnique.mockResolvedValue(null);
+      const createdUser = makeUser({ emailVerifiedAt: new Date() });
+      const userCreate = vi.fn().mockResolvedValue(createdUser);
+      const brandCreate = vi.fn();
+      const membershipCreate = vi.fn();
+      prisma.$transaction.mockImplementation(async (fn: any) => {
+        const tx = {
+          user: { create: userCreate },
+          brand: { create: brandCreate },
+          membership: { create: membershipCreate },
+        };
+        return fn(tx);
+      });
+
+      await service.authenticateGoogle(profile);
+
+      const createArgs = userCreate.mock.calls[0][0];
+      expect(createArgs.data.onboardingCompletedAt).toBeUndefined();
+      expect(createArgs.data.brand).toBeUndefined();
+      expect(createArgs.data.memberships).toBeUndefined();
+      expect(createArgs.data.status).toBe('ACTIVE');
+      expect(createArgs.data.emailVerifiedAt).toBeDefined();
+      expect(brandCreate).not.toHaveBeenCalled();
+      expect(membershipCreate).not.toHaveBeenCalled();
+    });
+
     it('requires verified email for new account creation', async () => {
       const unverifiedProfile: GoogleProfile = {
         ...profile,

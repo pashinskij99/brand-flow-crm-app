@@ -24,7 +24,6 @@ export const RegisterSchema = z
       ),
     firstName: z.string().min(1, 'First name is required').trim(),
     lastName: z.string().min(1, 'Last name is required').trim(),
-    brandName: z.string().min(1, 'Brand name is required').trim(),
     confirmPassword: z.string().min(1, 'Please confirm your password'),
   })
   .refine((data) => data.password === data.confirmPassword, {

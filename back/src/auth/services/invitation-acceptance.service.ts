@@ -26,7 +26,19 @@ export class InvitationAcceptanceService {
   ): Promise<InvitationAcceptanceResponse> {
     // Hash the token to find the invitation
     const tokenHash = hashInviteToken(token);
+    return this.acceptInvitationByTokenHash(tokenHash, userId);
+  }
 
+  /**
+   * BF-061: acceptance by the stored invitation digest. Used by the
+   * invitation review flow, where the server holds only the digest
+   * (the raw email-link token is never reconstructed from its hash).
+   * Shares the exact same transactional path as raw-token acceptance.
+   */
+  async acceptInvitationByTokenHash(
+    tokenHash: string,
+    userId: string,
+  ): Promise<InvitationAcceptanceResponse> {
     return this.prisma.$transaction(async (tx) => {
       // Acquire brand-level advisory lock to serialize concurrent acceptance
       // and registration operations for the same brand.
@@ -185,6 +197,20 @@ export class InvitationAcceptanceService {
           role: true,
         },
       });
+
+      // Joining a brand through an invitation completes user-level
+      // onboarding without creating an additional brand. Existing
+      // progress is never overwritten.
+      const invitedUser = await tx.user.findUnique({
+        where: { id: userId },
+        select: { onboardingCompletedAt: true },
+      });
+      if (invitedUser && !invitedUser.onboardingCompletedAt) {
+        await tx.user.update({
+          where: { id: userId },
+          data: { onboardingCompletedAt: new Date() },
+        });
+      }
 
       // Atomically mark the invitation as accepted
       const accepted = await tx.invite.update({

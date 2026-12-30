@@ -3,10 +3,11 @@
 import * as React from "react";
 import { useCurrentUser } from "@/features/auth/api/auth.queries";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useSidebar } from "@/components/ui/sidebar";
 import { PanelsTopLeft, ChevronRight, Menu } from "lucide-react";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
+import { selectActiveBrand } from "@/features/auth/lib/active-brand";
 
 const NAV_ITEMS: Array<{ title: string; url: string }> = [
   { title: "Головна", url: "/dashboard" },
@@ -23,11 +24,19 @@ const NAV_ITEMS: Array<{ title: string; url: string }> = [
 export function DashboardHeader() {
   const { data: user } = useCurrentUser();
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const { toggleSidebar } = useSidebar();
 
-  const activeBrand = user?.memberships?.[0];
-  const brandName = activeBrand?.brandName ?? "Forma Studio";
-  const userName = user?.email?.split("@")[0] ?? "Олена Коваль";
+  // Explicit choice from the selector page (query string, not persisted);
+  // validated against the current membership list by the pure selector.
+  const preferredBrandId = searchParams.get("brand");
+  const selection = selectActiveBrand({
+    memberships: user?.memberships,
+    preferredBrandId,
+  });
+  const activeBrand = selection.kind === "selected" ? selection.membership : undefined;
+  const brandName = activeBrand?.brandName ?? "BrandFlow";
+  const userName = user?.email?.split("@")[0] ?? "";
   const userInitials = userName
     .split(" ")
     .map((n) => n[0])
@@ -58,7 +67,7 @@ export function DashboardHeader() {
               {userName}
             </span>
             <span className="text-[12px] font-normal text-muted-foreground">
-              {activeBrand?.role ?? "Власниця"}
+              {activeBrand?.role ?? ""}
             </span>
           </div>
           <Avatar className="h-[36px] w-[36px] rounded-[18px] bg-[#e2f5ed]">

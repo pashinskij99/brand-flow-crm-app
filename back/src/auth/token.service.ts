@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { randomBytes, createHash } from 'node:crypto';
-import { TokenPayload, Tokens } from './auth.types.js';
+import { TokenPayload, Tokens, VerificationTokenPayload } from './auth.types.js';
 
 @Injectable()
 export class TokenService {
@@ -47,6 +47,36 @@ export class TokenService {
   verifyRefreshToken(token: string): TokenPayload {
     return this.jwtService.verify<TokenPayload>(token, {
       secret: this.configService.getOrThrow<string>('JWT_REFRESH_SECRET'),
+    });
+  }
+
+  /**
+   * Generates a restricted email verification session token. Uses a
+   * dedicated secret and the `verification` type so it can never be
+   * accepted as an access or refresh token.
+   */
+  generateVerificationToken(userId: string): string {
+    const payload: VerificationTokenPayload = {
+      sub: userId,
+      type: 'verification',
+      jti: randomBytes(16).toString('hex'),
+    };
+
+    return this.jwtService.sign(payload, {
+      secret: this.configService.getOrThrow<string>('JWT_VERIFICATION_SECRET'),
+      expiresIn: this.configService.getOrThrow<string>(
+        'JWT_VERIFICATION_EXPIRES_IN',
+      ) as any,
+    });
+  }
+
+  /**
+   * Verifies a restricted email verification session token. Rejects any
+   * token that is not of type `verification`.
+   */
+  verifyVerificationToken(token: string): VerificationTokenPayload {
+    return this.jwtService.verify<VerificationTokenPayload>(token, {
+      secret: this.configService.getOrThrow<string>('JWT_VERIFICATION_SECRET'),
     });
   }
 

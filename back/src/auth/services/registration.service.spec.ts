@@ -12,7 +12,6 @@ const makeDto = (overrides: Record<string, any> = {}) => ({
   lastName: 'User',
   email: 'user@example.com',
   password: 'Password123!',
-  brandName: 'Test Brand',
   ...overrides,
 });
 
@@ -25,9 +24,7 @@ describe('RegistrationService', () => {
 
   beforeEach(async () => {
     prisma = {
-      user: { findUnique: vi.fn() },
-      brand: { findUnique: vi.fn() },
-      $transaction: vi.fn(),
+      user: { findUnique: vi.fn(), create: vi.fn() },
     };
     hashService = { hash: vi.fn().mockResolvedValue('hashed-password') };
     emailVerificationService = {
@@ -55,21 +52,12 @@ describe('RegistrationService', () => {
   });
 
   describe('register', () => {
-    it('successfully registers an owner', async () => {
+    it('successfully registers a user', async () => {
       const dto = makeDto();
       const createdUser = { id: 'user-1', email: dto.email };
-      const createdBrand = { id: 'brand-1', slug: 'test-brand' };
 
       prisma.user.findUnique.mockResolvedValue(null);
-      prisma.brand.findUnique.mockResolvedValue(null);
-      prisma.$transaction.mockImplementation(async (fn: any) => {
-        const tx = {
-          user: { create: vi.fn().mockResolvedValue(createdUser) },
-          brand: { create: vi.fn().mockResolvedValue(createdBrand) },
-          membership: { create: vi.fn().mockResolvedValue({}) },
-        };
-        return fn(tx);
-      });
+      prisma.user.create.mockResolvedValue(createdUser);
 
       const result = await service.register(dto);
 
@@ -78,8 +66,17 @@ describe('RegistrationService', () => {
       expect(prisma.user.findUnique).toHaveBeenCalledWith({
         where: { email: dto.email.toLowerCase() },
       });
-      expect(prisma.brand.findUnique).toHaveBeenCalledWith({
-        where: { slug: 'test-brand' },
+      expect(prisma.user.create).toHaveBeenCalledWith({
+        data: {
+          email: dto.email.toLowerCase(),
+          passwordHash: 'hashed-password',
+          firstName: dto.firstName,
+          lastName: dto.lastName,
+          status: 'PENDING_VERIFICATION',
+          verificationToken: 'hashed-token',
+          verificationTokenExpiresAt: expect.any(Date),
+          verificationTokenSentAt: expect.any(Date),
+        },
       });
       expect(emailService.sendVerificationEmail).toHaveBeenCalledWith(
         dto.email.toLowerCase(),
@@ -90,31 +87,22 @@ describe('RegistrationService', () => {
         message:
           'Registration successful. Please check your email to verify your account.',
         userId: 'user-1',
+        email: 'user@example.com',
       });
     });
 
-    it('creates OWNER membership atomically', async () => {
+    it('creates a user with incomplete onboarding and no brand or membership', async () => {
       const dto = makeDto();
       prisma.user.findUnique.mockResolvedValue(null);
-      prisma.brand.findUnique.mockResolvedValue(null);
-      let membershipCreateCalled = false;
-      prisma.$transaction.mockImplementation(async (fn: any) => {
-        const tx = {
-          user: { create: vi.fn().mockResolvedValue({ id: 'user-1' }) },
-          brand: { create: vi.fn().mockResolvedValue({ id: 'brand-1' }) },
-          membership: {
-            create: vi.fn().mockImplementation(() => {
-              membershipCreateCalled = true;
-              return {};
-            }),
-          },
-        };
-        return fn(tx);
-      });
+      prisma.user.create.mockResolvedValue({ id: 'user-1' });
 
       await service.register(dto);
 
-      expect(membershipCreateCalled).toBe(true);
+      const createData = prisma.user.create.mock.calls[0][0].data;
+      expect(createData.onboardingCompletedAt).toBeUndefined();
+      expect(prisma.brand).toBeUndefined();
+      expect(prisma.membership).toBeUndefined();
+      expect(prisma.subscription).toBeUndefined();
     });
 
     it('rejects duplicate email', async () => {
@@ -122,17 +110,7 @@ describe('RegistrationService', () => {
       prisma.user.findUnique.mockResolvedValue({ id: 'existing' });
 
       await expect(service.register(dto)).rejects.toThrow(ConflictException);
-      expect(prisma.brand.findUnique).not.toHaveBeenCalled();
-      expect(prisma.$transaction).not.toHaveBeenCalled();
-    });
-
-    it('rejects duplicate brand slug', async () => {
-      const dto = makeDto();
-      prisma.user.findUnique.mockResolvedValue(null);
-      prisma.brand.findUnique.mockResolvedValue({ id: 'existing-brand' });
-
-      await expect(service.register(dto)).rejects.toThrow(ConflictException);
-      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(prisma.user.create).not.toHaveBeenCalled();
     });
 
     it('rejects password equal to email', async () => {
@@ -143,19 +121,10 @@ describe('RegistrationService', () => {
       expect(hashService.hash).not.toHaveBeenCalled();
     });
 
-    it('rejects invalid brand name (empty slug)', async () => {
-      const dto = makeDto({ brandName: '!!!' });
-      prisma.user.findUnique.mockResolvedValue(null);
-
-      await expect(service.register(dto)).rejects.toThrow(ConflictException);
-      expect(prisma.$transaction).not.toHaveBeenCalled();
-    });
-
     it('handles concurrent registration (P2002)', async () => {
       const dto = makeDto();
       prisma.user.findUnique.mockResolvedValue(null);
-      prisma.brand.findUnique.mockResolvedValue(null);
-      prisma.$transaction.mockRejectedValue({ code: 'P2002' });
+      prisma.user.create.mockRejectedValue({ code: 'P2002' });
 
       await expect(service.register(dto)).rejects.toThrow(ConflictException);
     });
@@ -163,26 +132,17 @@ describe('RegistrationService', () => {
     it('does not expose internal Prisma error details', async () => {
       const dto = makeDto();
       prisma.user.findUnique.mockResolvedValue(null);
-      prisma.brand.findUnique.mockResolvedValue(null);
-      prisma.$transaction.mockRejectedValue({ code: 'P2002', meta: { target: ['email'] } });
+      prisma.user.create.mockRejectedValue({ code: 'P2002', meta: { target: ['email'] } });
 
       await expect(service.register(dto)).rejects.toThrow(
-        'User with this email already exists or brand name is already taken',
+        'User with this email already exists',
       );
     });
 
     it('normalizes email to lowercase', async () => {
       const dto = makeDto({ email: 'User@Example.COM' });
       prisma.user.findUnique.mockResolvedValue(null);
-      prisma.brand.findUnique.mockResolvedValue(null);
-      prisma.$transaction.mockImplementation(async (fn: any) => {
-        const tx = {
-          user: { create: vi.fn().mockResolvedValue({ id: 'user-1' }) },
-          brand: { create: vi.fn().mockResolvedValue({ id: 'brand-1' }) },
-          membership: { create: vi.fn().mockResolvedValue({}) },
-        };
-        return fn(tx);
-      });
+      prisma.user.create.mockResolvedValue({ id: 'user-1' });
 
       await service.register(dto);
 
@@ -194,15 +154,7 @@ describe('RegistrationService', () => {
     it('handles email delivery failure gracefully', async () => {
       const dto = makeDto();
       prisma.user.findUnique.mockResolvedValue(null);
-      prisma.brand.findUnique.mockResolvedValue(null);
-      prisma.$transaction.mockImplementation(async (fn: any) => {
-        const tx = {
-          user: { create: vi.fn().mockResolvedValue({ id: 'user-1' }) },
-          brand: { create: vi.fn().mockResolvedValue({ id: 'brand-1' }) },
-          membership: { create: vi.fn().mockResolvedValue({}) },
-        };
-        return fn(tx);
-      });
+      prisma.user.create.mockResolvedValue({ id: 'user-1' });
       emailService.sendVerificationEmail.mockRejectedValue(
         new Error('Email delivery failed'),
       );

@@ -183,12 +183,21 @@ describe('InvitationService', () => {
     it('successfully resends a pending invitation', async () => {
       const invite = makeInvite();
       prisma.invite.findUnique.mockResolvedValue(invite);
-      prisma.invite.update.mockResolvedValue({
-        ...invite,
-        tokenHash: 'new-hash',
-        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-        updatedAt: new Date(),
-        invitedBy: { id: 'owner-1', email: 'owner@example.com' },
+      prisma.$transaction.mockImplementation(async (fn: any) => {
+        const tx = {
+          invite: {
+            findUnique: vi.fn().mockResolvedValue(invite),
+            update: vi.fn().mockResolvedValue({
+              ...invite,
+              tokenHash: 'new-hash',
+              expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+              updatedAt: new Date(),
+              invitedBy: { id: 'owner-1', email: 'owner@example.com' },
+            }),
+          },
+          membership: { findFirst: vi.fn().mockResolvedValue(null) },
+        };
+        return fn(tx);
       });
 
       const result = await service.resendInvitation('brand-1', 'invite-1');
@@ -239,6 +248,221 @@ describe('InvitationService', () => {
       await expect(
         service.resendInvitation('brand-1', 'invite-1'),
       ).rejects.toThrow(BadRequestException);
+    });
+
+    it('rejects resending an expired invitation', async () => {
+      const invite = makeInvite({
+        expiresAt: new Date(Date.now() - 1000),
+      });
+      prisma.invite.findUnique.mockResolvedValue(invite);
+
+      await expect(
+        service.resendInvitation('brand-1', 'invite-1'),
+      ).rejects.toThrow('Only pending invitations can be resent');
+      expect(emailService.sendInvitationEmail).not.toHaveBeenCalled();
+      expect(prisma.invite.update).not.toHaveBeenCalled();
+    });
+
+    it('rejects an invitation expiring exactly now', async () => {
+      const now = new Date();
+      const invite = makeInvite({ expiresAt: now });
+      prisma.invite.findUnique.mockResolvedValue(invite);
+
+      await expect(
+        service.resendInvitation('brand-1', 'invite-1'),
+      ).rejects.toThrow('Only pending invitations can be resent');
+      expect(emailService.sendInvitationEmail).not.toHaveBeenCalled();
+    });
+
+    it('allows a pending invitation expiring strictly after now', async () => {
+      const invite = makeInvite({
+        expiresAt: new Date(Date.now() + 1000),
+      });
+      prisma.invite.findUnique.mockResolvedValue(invite);
+      prisma.$transaction.mockImplementation(async (fn: any) => {
+        const tx = {
+          invite: {
+            findUnique: vi.fn().mockResolvedValue(invite),
+            update: vi.fn().mockResolvedValue({
+              ...invite,
+              tokenHash: 'new-hash',
+              expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+              updatedAt: new Date(),
+              invitedBy: { id: 'owner-1', email: 'owner@example.com' },
+            }),
+          },
+          membership: { findFirst: vi.fn().mockResolvedValue(null) },
+        };
+        return fn(tx);
+      });
+
+      const result = await service.resendInvitation('brand-1', 'invite-1');
+
+      expect(result.status).toBe('PENDING');
+      expect(emailService.sendInvitationEmail).toHaveBeenCalledTimes(1);
+    });
+
+    it('rejects when the invitation expires between read and update', async () => {
+      const invite = makeInvite();
+      prisma.invite.findUnique.mockResolvedValue(invite);
+      // Inside the transaction the record has already expired.
+      prisma.$transaction.mockImplementation(async (fn: any) => {
+        const tx = {
+          invite: {
+            findUnique: vi.fn().mockResolvedValue(
+              makeInvite({ expiresAt: new Date(Date.now() - 1000) }),
+            ),
+            update: vi.fn(),
+          },
+          membership: { findFirst: vi.fn().mockResolvedValue(null) },
+        };
+        return fn(tx);
+      });
+
+      await expect(
+        service.resendInvitation('brand-1', 'invite-1'),
+      ).rejects.toThrow('Only pending invitations can be resent');
+      expect(emailService.sendInvitationEmail).not.toHaveBeenCalled();
+    });
+
+    it('rejects when the invitation was accepted between read and update', async () => {
+      const invite = makeInvite();
+      prisma.invite.findUnique.mockResolvedValue(invite);
+      prisma.$transaction.mockImplementation(async (fn: any) => {
+        const tx = {
+          invite: {
+            findUnique: vi.fn().mockResolvedValue(
+              makeInvite({ acceptedAt: new Date() }),
+            ),
+            update: vi.fn(),
+          },
+          membership: { findFirst: vi.fn().mockResolvedValue(null) },
+        };
+        return fn(tx);
+      });
+
+      await expect(
+        service.resendInvitation('brand-1', 'invite-1'),
+      ).rejects.toThrow('Only pending invitations can be resent');
+      expect(emailService.sendInvitationEmail).not.toHaveBeenCalled();
+    });
+
+    it('rejects when the invitation was revoked between read and update', async () => {
+      const invite = makeInvite();
+      prisma.invite.findUnique.mockResolvedValue(invite);
+      prisma.$transaction.mockImplementation(async (fn: any) => {
+        const tx = {
+          invite: {
+            findUnique: vi.fn().mockResolvedValue(
+              makeInvite({ revokedAt: new Date() }),
+            ),
+            update: vi.fn(),
+          },
+          membership: { findFirst: vi.fn().mockResolvedValue(null) },
+        };
+        return fn(tx);
+      });
+
+      await expect(
+        service.resendInvitation('brand-1', 'invite-1'),
+      ).rejects.toThrow('Only pending invitations can be resent');
+      expect(emailService.sendInvitationEmail).not.toHaveBeenCalled();
+    });
+
+    it('rejects when the recipient joined the brand between read and update', async () => {
+      const invite = makeInvite();
+      prisma.invite.findUnique.mockResolvedValue(invite);
+      prisma.$transaction.mockImplementation(async (fn: any) => {
+        const tx = {
+          invite: {
+            findUnique: vi.fn().mockResolvedValue(invite),
+            update: vi.fn(),
+          },
+          membership: {
+            findFirst: vi.fn().mockResolvedValue({ id: 'membership-1' }),
+          },
+        };
+        return fn(tx);
+      });
+
+      await expect(
+        service.resendInvitation('brand-1', 'invite-1'),
+      ).rejects.toThrow('User is already a member of this brand');
+      expect(emailService.sendInvitationEmail).not.toHaveBeenCalled();
+    });
+
+    it('rejects a concurrent resend that already rotated the token (cooldown)', async () => {
+      const invite = makeInvite();
+      prisma.invite.findUnique.mockResolvedValue(invite);
+      prisma.$transaction.mockImplementation(async (fn: any) => {
+        const tx = {
+          invite: {
+            // A concurrent request just updated the row: updatedAt is fresh.
+            findUnique: vi.fn().mockResolvedValue(
+              makeInvite({ updatedAt: new Date(Date.now() - 1000) }),
+            ),
+            update: vi.fn(),
+          },
+          membership: { findFirst: vi.fn().mockResolvedValue(null) },
+        };
+        return fn(tx);
+      });
+
+      await expect(
+        service.resendInvitation('brand-1', 'invite-1'),
+      ).rejects.toThrow('Invitation email was recently sent');
+      expect(emailService.sendInvitationEmail).not.toHaveBeenCalled();
+    });
+
+    it('does not rotate the token or extend expiry when the conditional write fails', async () => {
+      const invite = makeInvite();
+      prisma.invite.findUnique.mockResolvedValue(invite);
+      prisma.$transaction.mockImplementation(async (fn: any) => {
+        const tx = {
+          invite: {
+            findUnique: vi.fn().mockResolvedValue(invite),
+            update: vi.fn().mockRejectedValue(
+              Object.assign(new Error('record not found'), { code: 'P2025' }),
+            ),
+          },
+          membership: { findFirst: vi.fn().mockResolvedValue(null) },
+        };
+        return fn(tx);
+      });
+
+      await expect(
+        service.resendInvitation('brand-1', 'invite-1'),
+      ).rejects.toThrow('Invitation is no longer available');
+      expect(emailService.sendInvitationEmail).not.toHaveBeenCalled();
+    });
+
+    it('sends mail only after the committed update', async () => {
+      const invite = makeInvite();
+      prisma.invite.findUnique.mockResolvedValue(invite);
+      let updateCommitted = false;
+      prisma.$transaction.mockImplementation(async (fn: any) => {
+        const tx = {
+          invite: {
+            findUnique: vi.fn().mockResolvedValue(invite),
+            update: vi.fn().mockImplementation(async () => {
+              updateCommitted = true;
+              return {
+                ...invite,
+                tokenHash: 'new-hash',
+                invitedBy: { id: 'owner-1', email: 'owner@example.com' },
+              };
+            }),
+          },
+          membership: { findFirst: vi.fn().mockResolvedValue(null) },
+        };
+        const result = await fn(tx);
+        expect(updateCommitted).toBe(true);
+        return result;
+      });
+
+      await service.resendInvitation('brand-1', 'invite-1');
+
+      expect(emailService.sendInvitationEmail).toHaveBeenCalledTimes(1);
     });
   });
 

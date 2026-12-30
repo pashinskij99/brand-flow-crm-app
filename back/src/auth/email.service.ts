@@ -2,6 +2,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Resend } from 'resend';
 
+const DEV_FRONTEND_URL = 'http://localhost:3001';
+
 @Injectable()
 export class EmailService {
   private readonly logger = new Logger(EmailService.name);
@@ -12,12 +14,39 @@ export class EmailService {
     this.resend = new Resend(apiKey);
   }
 
+  /**
+   * Resolves the trusted frontend origin for email links.
+   *
+   * - Explicitly configured FRONTEND_URL wins (trailing slashes stripped).
+   * - Non-production without configuration falls back to the local
+   *   development frontend port.
+   * - Production without configuration is a hard failure: links must
+   *   never silently point at localhost. The origin is never derived
+   *   from request headers.
+   */
+  private resolveFrontendOrigin(): string {
+    const configured = this.configService.get<string>('FRONTEND_URL');
+    if (configured) {
+      return configured.replace(/\/+$/, '');
+    }
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('FRONTEND_URL is not configured');
+    }
+    return DEV_FRONTEND_URL;
+  }
+
+  /** Builds a token link to a live frontend page with encoded tokens. */
+  private buildFrontendLink(path: string, token: string): string {
+    const origin = this.resolveFrontendOrigin();
+    return `${origin}${path}?token=${encodeURIComponent(token)}`;
+  }
+
   async sendVerificationEmail(
     to: string,
     firstName: string,
     token: string,
   ): Promise<void> {
-    const verifyUrl = `${this.configService.get<string>('FRONTEND_URL') ?? 'http://localhost:5173'}/auth/verify-email?token=${token}`;
+    const verifyUrl = this.buildFrontendLink('/auth/verify-email', token);
 
     try {
       const { error } = await this.resend.emails.send({
@@ -48,7 +77,7 @@ export class EmailService {
     firstName: string,
     token: string,
   ): Promise<void> {
-    const resetUrl = `${this.configService.get<string>('FRONTEND_URL') ?? 'http://localhost:5173'}/reset-password?token=${token}`;
+    const resetUrl = this.buildFrontendLink('/auth/reset-password', token);
     const ttlMinutes = this.configService.get<string>(
       'PASSWORD_RESET_TOKEN_TTL_MINUTES',
       '60',

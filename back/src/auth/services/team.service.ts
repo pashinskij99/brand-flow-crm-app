@@ -67,26 +67,52 @@ export class TeamService {
   }
 
   async getSubscription(brandId: string): Promise<SubscriptionResponse> {
-    const subscription = await this.prisma.subscription.findUnique({
-      where: { brandId },
-    });
-
-    const seatLimit = subscription?.seatLimit ?? UNLIMITED_SEATS;
-    const usedSeats = await this.subscriptionService.getUsedSeats(
-      this.prisma,
+    // Shared resolution rule: the displayed capacity and the admission
+    // decision derive from the same typed result, so they can never
+    // disagree. A missing row is displayed as missing (not unlimited)
+    // once the strict rollout is approved; until then the legacy
+    // display is preserved for existing users.
+    const capacity = await this.subscriptionService.resolveCapacity(
+      this.prisma as never,
       brandId,
     );
-    const availableSeats =
-      seatLimit === UNLIMITED_SEATS
-        ? UNLIMITED_SEATS
-        : Math.max(0, seatLimit - usedSeats);
+
+    if (capacity.kind === 'missing') {
+      // Legacy compatibility until the operator's backfill
+      // reconciliation completes (BF-048 rollout gate).
+      const usedSeats = await this.subscriptionService.getUsedSeats(
+        this.prisma,
+        brandId,
+      );
+      return {
+        brandId,
+        seatLimit: UNLIMITED_SEATS,
+        usedSeats,
+        availableSeats: UNLIMITED_SEATS,
+        isUnlimited: true,
+      };
+    }
+
+    if (capacity.kind === 'unlimited') {
+      const usedSeats = await this.subscriptionService.getUsedSeats(
+        this.prisma,
+        brandId,
+      );
+      return {
+        brandId,
+        seatLimit: UNLIMITED_SEATS,
+        usedSeats,
+        availableSeats: UNLIMITED_SEATS,
+        isUnlimited: true,
+      };
+    }
 
     return {
       brandId,
-      seatLimit,
-      usedSeats,
-      availableSeats,
-      isUnlimited: seatLimit === UNLIMITED_SEATS,
+      seatLimit: capacity.seatLimit,
+      usedSeats: capacity.usedSeats,
+      availableSeats: capacity.availableSeats,
+      isUnlimited: false,
     };
   }
 }

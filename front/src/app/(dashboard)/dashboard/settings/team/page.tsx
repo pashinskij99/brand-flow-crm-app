@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   useTeamMembers,
   useInvitations,
@@ -8,7 +8,9 @@ import {
   useResendInvitation,
   useRevokeInvitation,
   useCreateInvitation,
+  TEAM_QUERY_KEYS,
 } from "@/features/auth/hooks/use-team-members";
+import { useQueryClient } from "@tanstack/react-query";
 import { useCurrentUser } from "@/features/auth/api/auth.queries";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -60,6 +62,9 @@ import {
 } from "@/features/auth/components/team/team-format";
 import type { TeamInvitation, TeamMember } from "@/features/auth/types/auth.types";
 import { InviteMemberDialog } from "@/features/auth/components/invite-member-dialog";
+import { selectActiveBrand } from "@/features/auth/lib/active-brand";
+import { isAxiosError } from "axios";
+import { useSearchParams } from "next/navigation";
 
 function isPendingInvitation(inv: TeamInvitation) {
   return (
@@ -83,25 +88,38 @@ function seatSummary(subscription: {
 }
 
 export default function TeamPage() {
-  const { data: user } = useCurrentUser();
+  const { data: user, isPending: userPending } = useCurrentUser();
+  const searchParams = useSearchParams();
 
-  const activeBrand = user?.memberships?.[0];
+  // Resolve the active membership through the shared selector with the
+  // same explicit choice the dashboard header consumes, so the
+  // displayed brand, role, query keys and write targets always agree.
+  const selection = selectActiveBrand({
+    memberships: user?.memberships,
+    preferredBrandId: searchParams.get("brand"),
+  });
+  const activeBrand =
+    selection.kind === "selected" ? selection.membership : undefined;
   const brandId = activeBrand?.brandId || "";
   const userRole = activeBrand?.role;
   const canManageInvitations = userRole === "OWNER";
 
+  // BF-003: roster, invitations and seat data are OWNER-only. The hooks
+  // stay disabled for non-owners, so no restricted request is issued and
+  // a server denial cannot trigger a refresh loop.
   const {
     data: membersResponse,
     isLoading: membersLoading,
-  } = useTeamMembers(brandId);
+    error: membersError,
+  } = useTeamMembers(brandId, canManageInvitations);
   const {
     data: invitationsResponse,
     isLoading: invitationsLoading,
-  } = useInvitations(brandId);
+  } = useInvitations(brandId, canManageInvitations);
   const {
     data: subscriptionResponse,
     isLoading: subscriptionLoading,
-  } = useSubscription(brandId);
+  } = useSubscription(brandId, canManageInvitations);
   const resendInvitation = useResendInvitation(brandId);
   const revokeInvitation = useRevokeInvitation(brandId);
   const createInvitation = useCreateInvitation(brandId);
@@ -113,12 +131,49 @@ export default function TeamPage() {
     email: string;
   } | null>(null);
 
+  // When the resolved membership is not OWNER (role downgrade, brand
+  // switch, membership removal), drop any cached team data for the
+  // selected brand so a non-owner can never see the previous owner's
+  // roster, invitations or seat counts.
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (brandId && !canManageInvitations) {
+      queryClient.removeQueries({
+        queryKey: TEAM_QUERY_KEYS.members(brandId),
+      });
+      queryClient.removeQueries({
+        queryKey: TEAM_QUERY_KEYS.invitations(brandId),
+      });
+      queryClient.removeQueries({
+        queryKey: TEAM_QUERY_KEYS.subscription(brandId),
+      });
+    }
+  }, [brandId, canManageInvitations, queryClient]);
+
+  // A brand switch must never leave a dialog open against the previous
+  // tenant. Render-time reset (no setState in an effect): when the
+  // resolved brand changes, dialog state is re-initialized so no write
+  // can be issued from stale dialog state.
+  const [dialogBrandId, setDialogBrandId] = useState(brandId);
+  if (dialogBrandId !== brandId) {
+    setDialogBrandId(brandId);
+    setInviteDialogOpen(false);
+    setRevokeDialogOpen(false);
+    setInvitationToRevoke(null);
+  }
+
   const members: TeamMember[] = membersResponse ?? [];
   const invitationsList: TeamInvitation[] = invitationsResponse ?? [];
   const pendingInvitations = invitationsList.filter(isPendingInvitation);
 
   const isLoading =
-    membersLoading || invitationsLoading || subscriptionLoading;
+    canManageInvitations &&
+    (membersLoading || invitationsLoading || subscriptionLoading);
+
+  // A server denial (403) is a definitive state, not an expired session:
+  // never retry it and never let the browser client refresh on it.
+  const isDenied =
+    isAxiosError(membersError) && membersError.response?.status === 403;
 
   const handleResendInvitation = async (invitationId: string) => {
     try {
@@ -131,6 +186,15 @@ export default function TeamPage() {
               ?.data?.message
           : "Не вдалося надіслати запрошення повторно";
       toast.error(message);
+      if (isAxiosError(err) && err.response?.status === 400) {
+        // The invitation is no longer eligible (accepted, revoked,
+        // expired or recipient already joined): refresh the list so
+        // the UI stops offering resend for it.
+        queryClient.invalidateQueries({
+          queryKey: TEAM_QUERY_KEYS.invitations(brandId),
+        });
+        toast.info("Запрошення більше неактивне. Список оновлено.");
+      }
     }
   };
 
@@ -163,6 +227,48 @@ export default function TeamPage() {
 
   if (!user) {
     return null;
+  }
+
+  // Membership not resolved yet (or several brands without a choice):
+  // never render team data until the active brand is known.
+  if (selection.kind !== "selected") {
+    return (
+      <div className="flex-1 overflow-y-auto p-6 md:px-6 xl:px-8">
+        <Card>
+          <CardContent className="h-32 flex items-center justify-center text-muted-foreground">
+            Оберіть бренд, щоб переглянути команду.
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  // Non-owners never see the roster, invitations or seat data.
+  if (!canManageInvitations) {
+    return (
+      <div className="flex-1 overflow-y-auto p-6 md:px-6 xl:px-8">
+        <Card>
+          <CardContent className="h-32 flex items-center justify-center text-muted-foreground">
+            Розділ «Команда» доступний лише власнику бренду.
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  // The server rejected an owner's read (e.g. role changed server-side):
+  // surface the denial without retrying or refreshing the session.
+  if (isDenied) {
+    return (
+      <div className="flex-1 overflow-y-auto p-6 md:px-6 xl:px-8">
+        <Card>
+          <CardContent className="h-32 flex items-center justify-center text-muted-foreground">
+            Немає доступу до даних команди. Оновіть сторінку або зверніться до
+            власника бренду.
+          </CardContent>
+        </Card>
+      </div>
+    );
   }
 
   if (isLoading) {

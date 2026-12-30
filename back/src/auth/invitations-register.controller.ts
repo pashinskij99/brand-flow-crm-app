@@ -17,33 +17,31 @@ import { InvitationRegistrationService } from './services/invitation-registratio
 import { RegisterInvitationDto } from './dto/register-invitation.dto.js';
 import { OptionalJwtAuthGuard } from './guards/optional-jwt-auth.guard.js';
 import type { Request, Response } from 'express';
-
-const ACCESS_TOKEN_COOKIE = 'access_token';
-const REFRESH_TOKEN_COOKIE = 'refresh_token';
-
-type SameSite = boolean | 'none' | 'lax' | 'strict';
-
-function getCookieConfig(maxAge: number, path: string) {
-  const isProduction = process.env.NODE_ENV === 'production';
-  const domain = process.env.COOKIE_DOMAIN || undefined;
-
-  return {
-    httpOnly: true,
-    secure: isProduction,
-    sameSite: (isProduction ? 'none' : 'lax') as SameSite,
-    path,
-    maxAge,
-    ...(domain ? { domain } : {}),
-  };
-}
+import { setSessionCookies } from '../common/security/cookies/auth-session-cookies.js';
+import { ConfigService } from '@nestjs/config';
+import { buildSessionLifetimePolicy } from './session-lifetime.policy.js';
 
 @Controller('invitations')
 @UseFilters(InvitationDatabaseFilter)
 @UseGuards(ThrottlerGuard)
 export class InvitationsRegisterController {
+  // Shared validated lifetime policy: cookie maxAge derived from the
+  // configured JWT TTLs, never hardcoded.
+  private readonly sessionLifetimes = {
+    accessMaxAgeMs: 0,
+    refreshMaxAgeMs: 0,
+  };
+
   constructor(
     private readonly invitationRegistrationService: InvitationRegistrationService,
-  ) {}
+    configService: ConfigService,
+  ) {
+    const policy = buildSessionLifetimePolicy(configService);
+    this.sessionLifetimes = {
+      accessMaxAgeMs: policy.accessCookieMaxAgeMs,
+      refreshMaxAgeMs: policy.refreshCookieMaxAgeMs,
+    };
+  }
 
   @Post('register')
   @Header('Cache-Control', 'private, no-store')
@@ -64,19 +62,7 @@ export class InvitationsRegisterController {
 
     // Set access and refresh tokens using existing cookie handling
     if (result.tokens.accessToken && result.tokens.refreshToken) {
-      const accessMaxAge = 15 * 60 * 1000; // 15 minutes
-      const refreshMaxAge = 7 * 24 * 60 * 60 * 1000; // 7 days
-
-      res.cookie(
-        ACCESS_TOKEN_COOKIE,
-        result.tokens.accessToken,
-        getCookieConfig(accessMaxAge, '/'),
-      );
-      res.cookie(
-        REFRESH_TOKEN_COOKIE,
-        result.tokens.refreshToken,
-        getCookieConfig(refreshMaxAge, '/auth/refresh'),
-      );
+      setSessionCookies(res, result.tokens, this.sessionLifetimes);
     }
 
     return {

@@ -46,7 +46,7 @@ export class InvitationsController {
   @Header('Cache-Control', 'private, no-store')
   @HttpCode(HttpStatus.OK)
   @UseGuards(JwtAuthGuard, BrandAuthGuard)
-  @BrandRoles('OWNER', 'MANAGER', 'MEMBER')
+  @BrandRoles('OWNER')
   async list(
     @Param('brandId') brandId: string,
   ): Promise<InvitationResponse[]> {

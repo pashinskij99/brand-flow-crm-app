@@ -21,6 +21,10 @@ import type {
   RevokeInvitationRequest,
   RevokeInvitationResponse,
   SubscriptionInfo,
+  UserOnboardingStatusResponse,
+  BrandOnboardingResponse,
+  CreateBrandRequest,
+  BrandResponse,
 } from "../types/auth.types";
 
 const api = createBrowserApi();
@@ -37,8 +41,24 @@ export const authApi = {
 
   refreshSession: () => api.post("/auth/refresh"),
 
-  verifyEmail: (token: string) =>
-    api.post<{ message: string }>("/auth/verify-email", { token }),
+  // Uses the restricted verification session cookie; the token from the
+  // email link is validated against the stored hash before completing.
+  verifyEmail: (token?: string) =>
+    api.post<{ message: string }>("/auth/verify-email", token ? { token } : {}),
+
+  getVerificationStatus: () =>
+    api.get<{
+      email: string;
+      status: string;
+      isEmailVerified: boolean;
+      emailVerifiedAt: string | null;
+    }>("/auth/verification-status"),
+
+  resendVerification: () =>
+    api.post<{
+      message: string;
+      retryAfterSeconds: number | null;
+    }>("/auth/resend-verification"),
 
   changePassword: (data: { currentPassword: string; newPassword: string }) =>
     api.post<{ message: string }>("/auth/change-password", data),
@@ -92,4 +112,32 @@ export const authApi = {
 
   cancelLinking: () =>
     api.post<{ message: string }>("/auth/google/link/cancel"),
+
+  // Onboarding
+  getUserOnboardingStatus: () =>
+    api.get<UserOnboardingStatusResponse>("/onboarding/status"),
+
+  skipBrandCreation: () =>
+    api.post<UserOnboardingStatusResponse>("/onboarding/skip-brand"),
+
+  createBrand: (data: CreateBrandRequest) =>
+    api.post<BrandResponse>("/brands", data),
+
+  getBrandOnboarding: (brandId: string) =>
+    api.get<BrandOnboardingResponse>(`/brands/${brandId}/onboarding`),
+
+  skipNovaPoshta: (brandId: string) =>
+    api.post<BrandOnboardingResponse>(
+      `/brands/${brandId}/onboarding/skip-nova-poshta`,
+    ),
+
+  skipInstagram: (brandId: string) =>
+    api.post<BrandOnboardingResponse>(
+      `/brands/${brandId}/onboarding/skip-instagram`,
+    ),
+
+  completeBrandOnboarding: (brandId: string) =>
+    api.post<BrandOnboardingResponse>(
+      `/brands/${brandId}/onboarding/complete`,
+    ),
 };

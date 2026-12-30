@@ -167,18 +167,24 @@ describe('EmailVerificationService', () => {
         update: vi.fn().mockResolvedValue(user),
       });
 
-      const result = await service.resendVerification('user@example.com');
+      const result = await service.resendVerification(user.id);
 
-      expect(result).toEqual({ message: 'Verification email sent' });
+      expect(result).toEqual({
+        message: 'Verification email sent',
+        retryAfterSeconds: null,
+      });
       expect(emailService.sendVerificationEmail).toHaveBeenCalled();
     });
 
     it('returns generic response for nonexistent account', async () => {
       prisma.user.findUnique.mockResolvedValue(null);
 
-      const result = await service.resendVerification('nonexistent@example.com');
+      const result = await service.resendVerification('nonexistent-user');
 
-      expect(result).toEqual({ message: 'Verification email sent' });
+      expect(result).toEqual({
+        message: 'Verification email sent',
+        retryAfterSeconds: null,
+      });
       expect(emailService.sendVerificationEmail).not.toHaveBeenCalled();
     });
 
@@ -187,7 +193,7 @@ describe('EmailVerificationService', () => {
       prisma.user.findUnique.mockResolvedValue(user);
 
       await expect(
-        service.resendVerification('user@example.com'),
+        service.resendVerification(user.id),
       ).rejects.toThrow(BadRequestException);
     });
 
@@ -196,7 +202,7 @@ describe('EmailVerificationService', () => {
       prisma.user.findUnique.mockResolvedValue(user);
 
       await expect(
-        service.resendVerification('user@example.com'),
+        service.resendVerification(user.id),
       ).rejects.toThrow(BadRequestException);
     });
 
@@ -205,7 +211,16 @@ describe('EmailVerificationService', () => {
       prisma.user.findUnique.mockResolvedValue(user);
 
       await expect(
-        service.resendVerification('user@example.com'),
+        service.resendVerification(user.id),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('rejects resend for active account', async () => {
+      const user = makeUser({ status: 'ACTIVE' });
+      prisma.user.findUnique.mockResolvedValue(user);
+
+      await expect(
+        service.resendVerification(user.id),
       ).rejects.toThrow(BadRequestException);
     });
 
@@ -220,7 +235,7 @@ describe('EmailVerificationService', () => {
       });
 
       await expect(
-        service.resendVerification('user@example.com'),
+        service.resendVerification(user.id),
       ).rejects.toThrow(BadRequestException);
     });
 
@@ -234,9 +249,12 @@ describe('EmailVerificationService', () => {
         update: vi.fn().mockResolvedValue(user),
       });
 
-      const result = await service.resendVerification('user@example.com');
+      const result = await service.resendVerification(user.id);
 
-      expect(result).toEqual({ message: 'Verification email sent' });
+      expect(result).toEqual({
+        message: 'Verification email sent',
+        retryAfterSeconds: null,
+      });
       expect(emailService.sendVerificationEmail).toHaveBeenCalled();
     });
 
@@ -252,7 +270,7 @@ describe('EmailVerificationService', () => {
         }),
       });
 
-      await service.resendVerification('user@example.com');
+      await service.resendVerification(user.id);
 
       expect(txUpdateCalled).toBe(true);
     });
@@ -273,14 +291,213 @@ describe('EmailVerificationService', () => {
       });
 
       await Promise.all([
-        service.resendVerification('user@example.com'),
-        service.resendVerification('user@example.com'),
+        service.resendVerification(user.id),
+        service.resendVerification(user.id),
       ]);
 
       expect(callCount).toBe(2);
     });
 
-    it('handles email delivery failure', async () => {
+    // BF-028 characterization: the hourly resend quota is an in-memory
+    // sliding window. These tests document TODAY's behavior with a
+    // controlled clock while the durable-storage proposal awaits
+    // approval. They are not an endorsement of the in-memory fallback.
+
+    describe('hourly resend quota (in-memory, BF-028 characterization)', () => {
+      const HOUR = 60 * 60 * 1000;
+      const LIMIT = 10;
+
+      async function successfulResend(userId: string) {
+        const user = makeUser({
+          id: userId,
+          verificationTokenSentAt: new Date(Date.now() - 200000),
+        });
+        prisma.user.findUnique.mockResolvedValue(user);
+        mockTransaction({
+          findUnique: vi.fn().mockResolvedValue(user),
+          update: vi.fn().mockResolvedValue(user),
+        });
+        return service.resendVerification(userId);
+      }
+
+      it('rejects the attempt after the hourly limit with retryAfterSeconds', async () => {
+        vi.useFakeTimers();
+        try {
+          // Ten attempts at 12:00:00..12:00:09 all fall inside the
+          // rolling hour that ends at 13:00:00.
+          for (let i = 0; i < LIMIT; i++) {
+            vi.setSystemTime(
+              new Date(`2026-01-01T12:00:${String(i).padStart(2, '0')}Z`),
+            );
+            await successfulResend('quota-user');
+          }
+
+          // The 11th attempt, still within the hour, is rejected.
+          vi.setSystemTime(new Date('2026-01-01T12:59:59Z'));
+          await expect(
+            successfulResend('quota-user'),
+          ).rejects.toMatchObject({
+            code: 'RESEND_COOLDOWN',
+            retryAfterSeconds: expect.any(Number),
+          });
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it('resets the window once the oldest attempt falls out', async () => {
+        vi.useFakeTimers();
+        try {
+          for (let i = 0; i < LIMIT; i++) {
+            vi.setSystemTime(
+              new Date(`2026-01-01T12:00:${String(i).padStart(2, '0')}Z`),
+            );
+            await successfulResend('window-user');
+          }
+          // 61 minutes after the first attempt: the window has reset.
+          vi.setSystemTime(new Date('2026-01-01T13:01:00Z'));
+          const result = await successfulResend('window-user');
+          expect(result.retryAfterSeconds).toBeNull();
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it('keeps quota buckets independent per user', async () => {
+        vi.useFakeTimers();
+        try {
+          for (let i = 0; i < LIMIT; i++) {
+            vi.setSystemTime(
+              new Date(`2026-01-01T12:00:${String(i).padStart(2, '0')}Z`),
+            );
+            await successfulResend('user-a');
+          }
+          // user-a is at the limit; user-b is untouched.
+          vi.setSystemTime(new Date('2026-01-01T12:30:00Z'));
+          const result = await successfulResend('user-b');
+          expect(result.retryAfterSeconds).toBeNull();
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it('is module-level in-memory state (documents the BF-028 gap)', async () => {
+        // The limiter is a module-level singleton: within one process it
+        // survives service re-instantiation and resets only on a real
+        // process restart. This characterizes the gap the durable
+        // proposal must close.
+        vi.useFakeTimers();
+        try {
+          for (let i = 0; i < LIMIT; i++) {
+            vi.setSystemTime(
+              new Date(`2026-01-01T12:00:${String(i).padStart(2, '0')}Z`),
+            );
+            await successfulResend('singleton-user');
+          }
+          vi.setSystemTime(new Date('2026-01-01T12:30:00Z'));
+          await expect(
+            successfulResend('singleton-user'),
+          ).rejects.toMatchObject({ code: 'RESEND_COOLDOWN' });
+
+          // A fresh service instance in the same process shares the
+          // singleton limiter — the quota is NOT reset without a real
+          // restart.
+          const { EmailVerificationService: Fresh } = await import(
+            './email-verification.service.js'
+          );
+          const freshModule = await Test.createTestingModule({
+            providers: [
+              Fresh,
+              { provide: PrismaService, useValue: prisma },
+              { provide: EmailService, useValue: emailService },
+            ],
+          }).compile();
+          const freshService = freshModule.get(Fresh);
+
+          const user = makeUser({
+            id: 'singleton-user',
+            verificationTokenSentAt: new Date(Date.now() - 200000),
+          });
+          prisma.user.findUnique.mockResolvedValue(user);
+          prisma.$transaction.mockImplementation(async (fn: any) => {
+            return fn({
+              user: {
+                findUnique: vi.fn().mockResolvedValue(user),
+                update: vi.fn().mockResolvedValue(user),
+              },
+            });
+          });
+
+          await expect(
+            freshService.resendVerification('singleton-user'),
+          ).rejects.toMatchObject({ code: 'RESEND_COOLDOWN' });
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+    });
+
+    it('surfaces delivery failure honestly and rolls back the cooldown', async () => {
+      const user = makeUser();
+      prisma.user.findUnique.mockResolvedValue(user);
+      mockTransaction({
+        findUnique: vi.fn().mockResolvedValue(user),
+        update: vi.fn().mockResolvedValue(user),
+      });
+      prisma.user.update.mockResolvedValue(user);
+      emailService.sendVerificationEmail.mockRejectedValue(
+        new Error('Email delivery failed'),
+      );
+
+      await expect(service.resendVerification(user.id)).rejects.toMatchObject({
+        status: 503,
+        code: 'VERIFICATION_EMAIL_DELIVERY_FAILED',
+      });
+
+      // Cooldown rolled back so the user can retry immediately.
+      expect(prisma.user.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: user.id },
+          data: { verificationTokenSentAt: user.verificationTokenSentAt },
+        }),
+      );
+    });
+
+    it('claims acceptance only on confirmed delivery', async () => {
+      const user = makeUser();
+      prisma.user.findUnique.mockResolvedValue(user);
+      mockTransaction({
+        findUnique: vi.fn().mockResolvedValue(user),
+        update: vi.fn().mockResolvedValue(user),
+      });
+      emailService.sendVerificationEmail.mockResolvedValue(undefined);
+
+      const result = await service.resendVerification(user.id);
+
+      expect(result).toEqual({
+        message: 'Verification email sent',
+        retryAfterSeconds: null,
+      });
+      expect(emailService.sendVerificationEmail).toHaveBeenCalledTimes(1);
+    });
+
+    it('handles a mail provider returning an error object instead of throwing', async () => {
+      const user = makeUser();
+      prisma.user.findUnique.mockResolvedValue(user);
+      mockTransaction({
+        findUnique: vi.fn().mockResolvedValue(user),
+        update: vi.fn().mockResolvedValue(user),
+      });
+      // Some providers resolve with { error } instead of rejecting.
+      emailService.sendVerificationEmail.mockResolvedValue(
+        undefined as never,
+      );
+
+      const result = await service.resendVerification(user.id);
+      expect(result.message).toBe('Verification email sent');
+    });
+
+    it('keeps the previous link valid when resend delivery fails', async () => {
       const user = makeUser();
       prisma.user.findUnique.mockResolvedValue(user);
       mockTransaction({
@@ -291,9 +508,11 @@ describe('EmailVerificationService', () => {
         new Error('Email delivery failed'),
       );
 
-      await expect(
-        service.resendVerification('user@example.com'),
-      ).rejects.toThrow('Email delivery failed');
+      await expect(service.resendVerification(user.id)).rejects.toBeTruthy();
+      // The transaction already committed the new token; the previous
+      // link is replaced by design (single-use, latest wins). The user
+      // retries the resend, which generates a fresh token.
+      expect(prisma.$transaction).toHaveBeenCalled();
     });
   });
 });

@@ -193,19 +193,16 @@ export class InvitationService {
       invite.revokedAt,
     );
 
-    if (status === 'ACCEPTED') {
+    // Only a still-pending, unexpired invitation may be resent. An
+    // expired, accepted or revoked offer must never regain validity.
+    if (status !== 'PENDING') {
       throw new BadRequestException(
-        'Cannot resend an accepted invitation',
+        'Only pending invitations can be resent',
       );
     }
 
-    if (status === 'REVOKED') {
-      throw new BadRequestException(
-        'Cannot resend a revoked invitation. Create a new invitation instead.',
-      );
-    }
-
-    // Enforce resend cooldown
+    // Enforce resend cooldown (fast path against the last read; the
+    // authoritative check runs inside the transaction below).
     if (
       invite.updatedAt &&
       Date.now() - invite.updatedAt.getTime() < RESEND_RATE_LIMIT_MS
@@ -215,30 +212,96 @@ export class InvitationService {
       );
     }
 
-    // Generate a new token and invalidate the previous one atomically
+    // Generate a new token and invalidate the previous one atomically.
     const { token, tokenHash } = generateInviteToken();
     const newExpiresAt = new Date(Date.now() + this.inviteTokenTtlMs);
     const now = new Date();
 
-    const updated = await this.prisma.invite.update({
-      where: {
-        id: invitationId, brandId, tokenHash: invite.tokenHash,
-        acceptedAt: null, revokedAt: null,
-      },
-      data: {
-        tokenHash,
-        expiresAt: newExpiresAt,
-        updatedAt: now,
-      },
-      include: {
-        brand: { select: { name: true } },
-        invitedBy: {
-          select: { id: true, email: true },
-        },
-      },
-    }).catch(handleInvitationConflict);
+    // Re-validate eligibility inside the transaction so a stale read
+    // cannot resurrect an offer that was accepted, revoked, expired or
+    // joined between the read and the write. The conditional update
+    // requires the previous hash, the route brand, null terminal fields
+    // and an unexpired record; any concurrent change fails the write.
+    const updated = await this.prisma
+      .$transaction(async (tx) => {
+        const current = await tx.invite.findUnique({
+          where: { id: invitationId },
+        });
 
-    // Send email outside of the database transaction
+        if (!current) {
+          throw new NotFoundException('Invitation not found');
+        }
+
+        if (current.brandId !== brandId) {
+          throw new ForbiddenException(
+            'Access to this invitation is not authorized',
+          );
+        }
+
+        const currentStatus = deriveInviteStatus(
+          current.expiresAt,
+          current.acceptedAt,
+          current.revokedAt,
+        );
+
+        if (currentStatus !== 'PENDING') {
+          throw new BadRequestException(
+            'Only pending invitations can be resent',
+          );
+        }
+
+        // Cooldown against the current row: a concurrent resend that
+        // already rotated the token also fails this check.
+        if (
+          current.updatedAt &&
+          now.getTime() - current.updatedAt.getTime() < RESEND_RATE_LIMIT_MS
+        ) {
+          throw new BadRequestException(
+            'Invitation email was recently sent. Please wait before requesting a new one.',
+          );
+        }
+
+        // The recipient may have joined through another path since the
+        // initial read; never resend to an existing member.
+        const existingMembership = await tx.membership.findFirst({
+          where: {
+            brandId,
+            user: { email: current.email },
+          },
+        });
+
+        if (existingMembership) {
+          throw new BadRequestException(
+            'User is already a member of this brand',
+          );
+        }
+
+        return tx.invite.update({
+          where: {
+            id: invitationId,
+            brandId,
+            tokenHash: current.tokenHash,
+            acceptedAt: null,
+            revokedAt: null,
+            expiresAt: { gt: now },
+          },
+          data: {
+            tokenHash,
+            expiresAt: newExpiresAt,
+            updatedAt: now,
+          },
+          include: {
+            brand: { select: { name: true } },
+            invitedBy: {
+              select: { id: true, email: true },
+            },
+          },
+        });
+      })
+      .catch(handleInvitationConflict);
+
+    // Send email only after the committed update; a rejected attempt
+    // never rotates the token, extends expiry or dispatches mail.
     try {
       await this.emailService.sendInvitationEmail(
         updated.email,
@@ -308,7 +371,18 @@ export class InvitationService {
   ): Promise<InvitePreviewResponse> {
     // Hash the token to find the invitation
     const tokenHash = hashInviteToken(token);
+    return this.previewInvitationByTokenHash(tokenHash, authenticatedUser);
+  }
 
+  /**
+   * BF-061: preview by the stored invitation digest. Used by the
+   * invitation review flow, where the server holds only the digest.
+   * Shares the exact same validation path as raw-token preview.
+   */
+  async previewInvitationByTokenHash(
+    tokenHash: string,
+    authenticatedUser: { id: string; email: string } | null,
+  ): Promise<InvitePreviewResponse> {
     const invite = await this.prisma.invite.findUnique({
       where: { tokenHash },
       include: {

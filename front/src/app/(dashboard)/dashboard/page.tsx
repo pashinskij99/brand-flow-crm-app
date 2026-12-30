@@ -1,5 +1,7 @@
 "use client";
 
+import { useCurrentUser } from "@/features/auth/api/auth.queries";
+import { NoBrandEmptyState } from "@/features/onboarding";
 import { Button } from "@/components/ui/button";
 import {
   Plus,
@@ -78,6 +80,9 @@ const PRODUCTION_ITEMS = [
 ] as const;
 
 export default function DashboardPage() {
+  const { data: user, isPending } = useCurrentUser();
+  const hasBrand = !!user?.memberships?.length;
+
   const today = new Date();
   const dateStr = today.toLocaleDateString("uk-UA", {
     weekday: "long",
@@ -85,6 +90,12 @@ export default function DashboardPage() {
     month: "long",
     year: "numeric",
   });
+
+  // Brand-specific dashboard content is only requested with a valid
+  // brand membership; brandless users see the empty state instead.
+  if (!isPending && !hasBrand) {
+    return <NoBrandEmptyState />;
+  }
 
   return (
     <div className="flex-1 overflow-y-auto p-4 sm:p-6 md:px-6 xl:px-8">

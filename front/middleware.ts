@@ -1,73 +1,38 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
+/**
+ * Session cookies are scoped to /api (access) and /api/auth (refresh,
+ * verification), so they are never sent on page navigations and cannot
+ * be inspected here. Page-level session state is resolved in the
+ * browser via /api/auth/me; Nest guards remain the access boundary.
+ *
+ * This middleware only handles concerns that do not depend on session
+ * cookies: rejecting external callback URLs on auth routes.
+ */
+
+function isExternalCallbackUrl(url: URL): boolean {
+  const target = url.searchParams.get('callbackUrl');
+  if (!target) return false;
+  try {
+    const resolved = new URL(target, url.origin);
+    return resolved.origin !== url.origin;
+  } catch {
+    return true;
+  }
+}
+
 export async function middleware(request: NextRequest) {
-  const response = NextResponse.next();
+  const url = request.nextUrl;
 
-  const accessToken = request.cookies.get('access_token')?.value;
-  const refreshToken = request.cookies.get('refresh_token')?.value;
-
-  const isAuthRoute =
-    request.nextUrl.pathname.startsWith('/auth/login') ||
-    request.nextUrl.pathname.startsWith('/auth/register') ||
-    request.nextUrl.pathname.startsWith('/auth/verify-email');
-
-  const isDashboardRoute = request.nextUrl.pathname.startsWith('/dashboard');
-
-  // Redirect authenticated users away from auth pages
-  if (accessToken && isAuthRoute) {
-    return NextResponse.redirect(new URL('/dashboard', request.url));
+  if (isExternalCallbackUrl(url)) {
+    // Drop the unsafe target and land on the login page.
+    const safe = new URL('/auth/login', request.url);
+    return NextResponse.redirect(safe);
   }
 
-  // Protect dashboard routes - require access token
-  if (isDashboardRoute && !accessToken) {
-    const loginUrl = new URL('/auth/login', request.url);
-    loginUrl.searchParams.set('callbackUrl', request.nextUrl.pathname);
-    return NextResponse.redirect(loginUrl);
-  }
-
-  // If we have a refresh token but no access token, try to refresh
-  if (isDashboardRoute && !accessToken && refreshToken) {
-    try {
-      const apiUrl = process.env.API_URL;
-      if (apiUrl) {
-        const refreshResponse = await fetch(`${apiUrl}/auth/refresh`, {
-          method: 'POST',
-          headers: {
-            Cookie: `refresh_token=${refreshToken}`,
-          },
-        });
-
-        if (refreshResponse.ok) {
-          const setCookieHeaders = refreshResponse.headers.getSetCookie?.();
-          if (setCookieHeaders) {
-            for (const cookie of setCookieHeaders) {
-              response.headers.append('Set-Cookie', cookie);
-            }
-          }
-        } else {
-          // Refresh failed, clear cookies and redirect to login
-          response.headers.append(
-            'Set-Cookie',
-            'access_token=; Path=/api/; Max-Age=0',
-          );
-          response.headers.append(
-            'Set-Cookie',
-            'refresh_token=; Path=/api/auth/refresh; Max-Age=0',
-          );
-          const loginUrl = new URL('/auth/login', request.url);
-          return NextResponse.redirect(loginUrl);
-        }
-      }
-    } catch {
-      // Refresh failed, redirect to login
-      const loginUrl = new URL('/auth/login', request.url);
-      return NextResponse.redirect(loginUrl);
-    }
-  }
-
-  return response;
+  return NextResponse.next();
 }
 
 export const config = {
-  matcher: ['/dashboard/:path*', '/auth/login', '/auth/register', '/auth/verify-email'],
+  matcher: ['/auth/:path*'],
 };

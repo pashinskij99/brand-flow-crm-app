@@ -156,7 +156,8 @@ export class InvitationRegistrationService {
         currentInvite.brandId,
       );
 
-      // Create the new user account
+      // Create the new user account. Joining a brand through an invitation
+      // completes user-level onboarding: no additional brand is created.
       const now = new Date();
       const user = await tx.user.create({
         data: {
@@ -166,6 +167,7 @@ export class InvitationRegistrationService {
           lastName: dto.lastName,
           status: 'ACTIVE',
           emailVerifiedAt: now,
+          onboardingCompletedAt: now,
         },
         select: {
           id: true,

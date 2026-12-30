@@ -20,39 +20,45 @@ import {
 } from "@/components/ui/input-group";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
-import { Eye, EyeOff } from "lucide-react";
+import { Separator } from "@/components/ui/separator";
+import { ArrowUpRight, Eye, EyeOff } from "lucide-react";
 
-const RegisterFormSchema = z.object({
-  email: z.string().email("Некоректна електронна пошта").trim().toLowerCase(),
-  password: z
-    .string()
-    .min(10, "Пароль має містити принаймні 10 символів")
-    .regex(
-      /(?=.*[a-z])/,
-      "Пароль має містити принаймні одну малу літеру",
-    )
-    .regex(
-      /(?=.*[A-Z])/,
-      "Пароль має містити принаймні одну велику літеру",
-    )
-    .regex(
-      /(?=.*\d)/,
-      "Пароль має містити принаймні одну цифру",
-    )
-    .regex(
-      /(?=.*[!@#$%^&*(),.?":{}|<>])/,
-      "Пароль має містити принаймні один спеціальний символ",
-    ),
-  firstName: z.string().min(1, "Ім’я обов’язкове").trim(),
-  lastName: z.string().min(1, "Прізвище обов’язкове").trim(),
-  brandName: z.string().min(1, "Назва бренду обов’язкова").trim(),
-  acceptOffer: z.boolean().refine((v) => v, {
-    message: "Необхідно погодитися з умовами оферти",
-  }),
-  acceptPrivacy: z.boolean().refine((v) => v, {
-    message: "Необхідно погодитися з політикою конфіденційності",
-  }),
-});
+const RegisterFormSchema = z
+  .object({
+    email: z.string().email("Некоректна електронна пошта").trim().toLowerCase(),
+    password: z
+      .string()
+      .min(10, "Пароль має містити принаймні 10 символів")
+      .regex(
+        /(?=.*[a-z])/,
+        "Пароль має містити принаймні одну малу літеру",
+      )
+      .regex(
+        /(?=.*[A-Z])/,
+        "Пароль має містити принаймні одну велику літеру",
+      )
+      .regex(
+        /(?=.*\d)/,
+        "Пароль має містити принаймні одну цифру",
+      )
+      .regex(
+        /(?=.*[!@#$%^&*(),.?":{}|<>])/,
+        "Пароль має містити принаймні один спеціальний символ",
+      ),
+    confirmPassword: z.string().min(1, "Підтвердіть пароль"),
+    firstName: z.string().min(1, "Ім’я обов’язкове").trim(),
+    lastName: z.string().min(1, "Прізвище обов’язкове").trim(),
+    acceptOffer: z.boolean().refine((v) => v, {
+      message: "Необхідно погодитися з умовами оферти",
+    }),
+    acceptPrivacy: z.boolean().refine((v) => v, {
+      message: "Необхідно погодитися з політикою конфіденційності",
+    }),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: "Паролі не співпадають",
+    path: ["confirmPassword"],
+  });
 
 type RegisterFormValues = z.infer<typeof RegisterFormSchema>;
 
@@ -62,12 +68,13 @@ export function RegisterForm() {
 
   const form = useForm<RegisterFormValues>({
     resolver: zodResolver(RegisterFormSchema),
+    mode: "onChange",
     defaultValues: {
       email: "",
       password: "",
+      confirmPassword: "",
       firstName: "",
       lastName: "",
-      brandName: "",
       acceptOffer: false,
       acceptPrivacy: false,
     },
@@ -82,7 +89,6 @@ export function RegisterForm() {
         password: data.password,
         firstName: data.firstName,
         lastName: data.lastName,
-        brandName: data.brandName,
       });
     } catch {
       // Error is handled by the hook and displayed via form error
@@ -126,23 +132,6 @@ export function RegisterForm() {
           <FieldError errors={[form.formState.errors.lastName]} />
         </Field>
       </FieldGroup>
-
-      <Field data-invalid={!!form.formState.errors.brandName}>
-        <FieldLabel htmlFor="brandName">Назва бренду</FieldLabel>
-        <InputGroup className="h-[41px] rounded-lg bg-card">
-          <InputGroupInput
-            className="px-3 text-sm"
-            id="brandName"
-            placeholder="Forma Studio"
-            autoComplete="organization"
-            required
-            disabled={isPending || csrfLoading}
-            aria-invalid={!!form.formState.errors.brandName}
-            {...form.register("brandName")}
-          />
-        </InputGroup>
-        <FieldError errors={[form.formState.errors.brandName]} />
-      </Field>
 
       <Field data-invalid={!!form.formState.errors.email}>
         <FieldLabel htmlFor="email">Email</FieldLabel>
@@ -194,11 +183,33 @@ export function RegisterForm() {
         </p>
       </Field>
 
+      <Field data-invalid={!!form.formState.errors.confirmPassword}>
+        <FieldLabel htmlFor="confirmPassword">Підтвердження паролю</FieldLabel>
+        <InputGroup className="h-[41px] rounded-lg bg-card">
+          <InputGroupInput
+            className="px-3 text-sm"
+            id="confirmPassword"
+            type={showPassword ? "text" : "password"}
+            placeholder="••••••••••••"
+            autoComplete="new-password"
+            required
+            disabled={isPending || csrfLoading}
+            aria-invalid={!!form.formState.errors.confirmPassword}
+            {...form.register("confirmPassword")}
+          />
+        </InputGroup>
+        <FieldError errors={[form.formState.errors.confirmPassword]} />
+      </Field>
+
       <div className="flex items-start gap-2 text-sm text-foreground">
         <Checkbox
           id="acceptOffer"
           checked={form.watch("acceptOffer") === true}
-          onCheckedChange={(checked) => form.setValue("acceptOffer", checked === true)}
+          onCheckedChange={(checked) =>
+            form.setValue("acceptOffer", checked === true, {
+              shouldValidate: true,
+            })
+          }
           disabled={isPending || csrfLoading}
         />
         <label
@@ -213,7 +224,11 @@ export function RegisterForm() {
         <Checkbox
           id="acceptPrivacy"
           checked={form.watch("acceptPrivacy") === true}
-          onCheckedChange={(checked) => form.setValue("acceptPrivacy", checked === true)}
+          onCheckedChange={(checked) =>
+            form.setValue("acceptPrivacy", checked === true, {
+              shouldValidate: true,
+            })
+          }
           disabled={isPending || csrfLoading}
         />
         <label
@@ -240,6 +255,22 @@ export function RegisterForm() {
         disabled={isPending || csrfLoading || !form.formState.isValid}
       >
         {isPending ? "Створюємо…" : "Створити акаунт"}
+      </Button>
+
+      <Separator />
+
+      <Button
+        type="button"
+        variant="outline"
+        size="lg"
+        className="h-11 w-full rounded-lg text-sm"
+        onClick={() => {
+          window.location.href = "/api/auth/google";
+        }}
+        disabled={csrfLoading}
+      >
+        <ArrowUpRight data-icon="inline-start" />
+        Зареєструватися через Google
       </Button>
 
       <p className="text-center text-sm font-semibold text-primary">

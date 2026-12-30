@@ -23,6 +23,11 @@ export class HttpExceptionFilter implements ExceptionFilter {
       body.code = exception.code;
     }
 
+    // Include retry timing if present on the exception instance
+    if ('retryAfterSeconds' in exception && exception.retryAfterSeconds) {
+      body.retryAfterSeconds = exception.retryAfterSeconds;
+    }
+
     response.status(status).json({
       ...body,
       statusCode: status,

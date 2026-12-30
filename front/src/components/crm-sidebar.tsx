@@ -2,8 +2,9 @@
 
 import * as React from "react";
 import { useCurrentUser, useLogout } from "@/features/auth/api/auth.queries";
+import { selectActiveBrand } from "@/features/auth/lib/active-brand";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Sidebar,
   SidebarContent,
@@ -56,9 +57,10 @@ const badgeToneClasses: Record<NonNullable<NavBadge>["tone"], string> = {
 
 export function CRMSidebar() {
   const { data: user } = useCurrentUser();
-  const { mutate: logout, isPending: isLoggingOut } = useLogout();
+  const { mutateAsync: logout, isPending: isLoggingOut } = useLogout();
   const router = useRouter();
   const pathname = usePathname();
+  const [logoutFailed, setLogoutFailed] = React.useState(false);
 
   // Exact segment-boundary match: "/dashboard" must not mark
   // "/dashboard-2" active, and "/dashboard/settings" must not mark
@@ -67,15 +69,30 @@ export function CRMSidebar() {
     pathname === url || pathname.startsWith(`${url}/`);
 
   const handleLogout = async () => {
+    setLogoutFailed(false);
     try {
+      // Await server revocation; private query data is cleared on
+      // success by the mutation. Only then navigate.
       await logout();
       router.push("/auth/login");
     } catch {
-      router.push("/auth/login");
+      // Unconfirmed logout: keep private content hidden behind the
+      // gate and offer retry instead of silently navigating away.
+      setLogoutFailed(true);
     }
   };
 
-  const activeBrand = user?.memberships?.[0];
+  // Same explicit brand choice as the dashboard header, so the
+  // displayed brand always agrees across the layout.
+  const searchParams = useSearchParams();
+  const activeBrandSelection = selectActiveBrand({
+    memberships: user?.memberships,
+    preferredBrandId: searchParams.get("brand"),
+  });
+  const activeBrand =
+    activeBrandSelection.kind === "selected"
+      ? activeBrandSelection.membership
+      : undefined;
   const brandName = activeBrand?.brandName ?? "BrandFlow";
 
   return (
@@ -142,6 +159,11 @@ export function CRMSidebar() {
                 <LogOut className="size-[19px] shrink-0" />
                 {isLoggingOut ? "Вихід…" : "Вийти"}
               </button>
+              {logoutFailed && (
+                <p className="mt-2 px-3 text-[12px] leading-[17px] text-[#b5323f]">
+                  Не вдалося завершити сеанс на сервері. Спробуйте ще раз.
+                </p>
+              )}
             </SidebarMenuItem>
           </SidebarGroup>
         </SidebarContent>

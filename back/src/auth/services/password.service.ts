@@ -16,6 +16,21 @@ import { randomBytes, createHash } from 'node:crypto';
 
 const DEFAULT_PASSWORD_RESET_TOKEN_TTL_MINUTES = 60;
 
+/**
+ * FNV-1a 32-bit hash producing a stable int32 for PostgreSQL advisory
+ * locks, mirroring SubscriptionService.hashBrandId. Used to serialize
+ * password-reset issuance per account.
+ */
+function hashLockKey(key: string): number {
+  let hash = 2166136261;
+  for (let i = 0; i < key.length; i++) {
+    hash ^= key.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  // Coerce to a signed int32, as pg_advisory_xact_lock expects.
+  return hash | 0;
+}
+
 function getPasswordResetTokenTtlMs(
   configService: ConfigService,
 ): number {
@@ -79,13 +94,25 @@ export class PasswordService {
     }
 
     // Invalidate previous outstanding reset tokens and create a new one
-    // atomically, so concurrent requests cannot leave multiple valid tokens.
+    // atomically, so concurrent requests cannot leave multiple valid
+    // tokens. A per-account PostgreSQL advisory transaction lock
+    // serializes overlapping issuance requests: each request waits
+    // for the previous one to commit, then invalidates its token, so
+    // the committed issuance order defines the winner and at most one
+    // usable token remains. The lock is released automatically at
+    // commit/rollback; no provider call happens inside the
+    // transaction.
     const now = new Date();
     const expiresAt = new Date(now.getTime() + this.passwordResetTokenTtlMs);
     const resetToken = randomBytes(32).toString('hex');
     const tokenHash = createHash('sha256').update(resetToken).digest('hex');
 
     await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRawUnsafe(
+        'SELECT pg_advisory_xact_lock($1)',
+        hashLockKey(`password-reset:${user.id}`),
+      );
+
       await tx.passwordResetToken.updateMany({
         where: {
           userId: user.id,
@@ -104,12 +131,23 @@ export class PasswordService {
       });
     });
 
-    // Send email outside of the database transaction.
-    await this.emailService.sendPasswordResetEmail(
-      user.email,
-      user.firstName,
-      resetToken,
-    );
+    // Send email outside of the database transaction and only after
+    // the issuance committed. A delivery failure never invalidates the
+    // committed token and never invalidates a newer token issued by a
+    // later request: the user can retry through the same serialized
+    // path. The public response stays identical to the
+    // anti-enumeration contract.
+    try {
+      await this.emailService.sendPasswordResetEmail(
+        user.email,
+        user.firstName,
+        resetToken,
+      );
+    } catch {
+      // Sanitized operational diagnostics only: never the token,
+      // recipient address or provider details.
+      this.logger.error('password_reset_email_delivery_failed');
+    }
 
     return {
       message:
@@ -245,7 +283,9 @@ export class PasswordService {
     const now = new Date();
 
     // Atomically update the password (conditionally based on the previously
-    // validated hash) and invalidate outstanding reset tokens.
+    // validated hash), invalidate outstanding reset tokens, and revoke all
+    // existing refresh sessions in the same transaction so a revocation
+    // failure rolls back the password change.
     await this.prisma.$transaction(async (tx) => {
       const updated = await tx.user.updateMany({
         where: {
@@ -266,10 +306,15 @@ export class PasswordService {
         },
         data: { usedAt: now },
       });
-    });
 
-    // Revoke existing refresh sessions outside the Prisma transaction.
-    await this.refreshSessionService.revokeAllSessionsForUser(userId);
+      await tx.refreshTokenSession.updateMany({
+        where: {
+          userId,
+          revokedAt: null,
+        },
+        data: { revokedAt: now },
+      });
+    });
 
     return {
       message: 'Password successfully changed. Please log in again on all devices.',

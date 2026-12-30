@@ -22,7 +22,7 @@ export class TeamController {
   @Header('Cache-Control', 'private, no-store')
   @HttpCode(HttpStatus.OK)
   @UseGuards(JwtAuthGuard, BrandAuthGuard)
-  @BrandRoles('OWNER', 'MANAGER', 'MEMBER')
+  @BrandRoles('OWNER')
   async listMembers(@Param('brandId') brandId: string) {
     return this.teamService.listMembers(brandId);
   }
@@ -31,7 +31,7 @@ export class TeamController {
   @Header('Cache-Control', 'private, no-store')
   @HttpCode(HttpStatus.OK)
   @UseGuards(JwtAuthGuard, BrandAuthGuard)
-  @BrandRoles('OWNER', 'MANAGER', 'MEMBER')
+  @BrandRoles('OWNER')
   async getSubscription(@Param('brandId') brandId: string) {
     return this.teamService.getSubscription(brandId);
   }

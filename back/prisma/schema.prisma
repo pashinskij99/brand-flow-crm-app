@@ -31,6 +31,9 @@ model Brand {
   members   Membership[]
   invites   Invite[]
   subscription Subscription?
+  onboardingCompletedAt DateTime?
+  novaPoshtaSkippedAt DateTime?
+  instagramSkippedAt DateTime?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
@@ -46,6 +49,7 @@ model User {
   emailVerifiedAt DateTime?
   status        UserStatus  @default(PENDING_VERIFICATION)
   lastLoginAt   DateTime?
+  onboardingCompletedAt DateTime?
   failedLoginAttempts Int   @default(0)
   lockedUntil   DateTime?
   verificationToken String?
@@ -96,6 +100,25 @@ model AccountLinkingIntent {
 
   @@index([provider, providerAccountId, userId])
   @@index([userId])
+  @@index([expiresAt])
+}
+
+// Short-lived, single-use continuation binding an invited user's pending
+// invitation to a specific OAuth attempt. The invitation is referenced only
+// by its stored digest (tokenHash); the raw email-link token is never
+// persisted here. Consumed atomically once after successful OAuth.
+model OAuthContinuation {
+  id                  String   @id @default(uuid())
+  secretHash          String   @unique
+  invitationTokenHash String   @unique
+  sessionFingerprint  String
+  expiresAt           DateTime
+  consumedAt          DateTime?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  @@index([invitationTokenHash])
+  @@index([sessionFingerprint])
   @@index([expiresAt])
 }
 

@@ -10,6 +10,27 @@ const ALLOWED_METHODS = new Set(["GET", "POST", "PUT", "PATCH", "DELETE"]);
 
 const FORWARD_HEADERS = new Set(["content-type", "accept", "authorization", "x-csrf-token"]);
 
+// Browser paths previously used for these cookies before the /api/auth
+// scope was introduced. They are expired on every response that sets or
+// clears the corresponding cookie so stale legacy copies cannot linger.
+const LEGACY_COOKIE_PATHS: Record<string, string[]> = {
+  refresh_token: ["/api/auth/refresh"],
+  verification_token: ["/api/auth/verify-email"],
+};
+
+/**
+ * Prefixes a backend cookie path with /api exactly once. The negative
+ * lookahead skips paths that are already /api-scoped, so an already
+ * prefixed path is never rewritten twice.
+ */
+function rewriteCookiePath(cookie: string): string {
+  return cookie.replace(/Path=(\/(?!api\/))/i, "Path=/api$1");
+}
+
+function expireLegacyCookie(name: string, path: string): string {
+  return `${name}=; Path=${path}; Max-Age=0; HttpOnly`;
+}
+
 async function forwardRequest(
   request: NextRequest,
   { params }: { params: Promise<{ path: string[] }> },
@@ -82,15 +103,29 @@ async function forwardRequest(
 
     const setCookieHeaders = backendResponse.headers.getSetCookie?.();
     if (setCookieHeaders) {
+      const expiredLegacy = new Set<string>();
       for (const cookie of setCookieHeaders) {
-        // The backend sets cookies with backend paths (e.g. Path=/auth/refresh),
-        // but the browser talks to this proxy under /api, so the cookie would
-        // never be sent back. Prefix cookie paths with /api to fix scoping.
-        const rewritten = cookie.replace(
-          /Path=(\/)/i,
-          "Path=/api$1",
-        );
+        // The backend sets cookies with backend paths (e.g. Path=/auth),
+        // but the browser talks to this proxy under /api, so the cookie
+        // would never be sent back. Prefix cookie paths with /api to fix
+        // scoping, exactly once per cookie.
+        const rewritten = rewriteCookiePath(cookie);
         response.headers.append("Set-Cookie", rewritten);
+
+        // When a session cookie is set or cleared, also expire any
+        // legacy browser-scoped variant of the same cookie so old and
+        // new copies cannot coexist with different paths.
+        const name = cookie.split("=")[0].trim();
+        const legacyPaths = LEGACY_COOKIE_PATHS[name];
+        if (legacyPaths && !expiredLegacy.has(name)) {
+          for (const legacyPath of legacyPaths) {
+            response.headers.append(
+              "Set-Cookie",
+              expireLegacyCookie(name, legacyPath),
+            );
+          }
+          expiredLegacy.add(name);
+        }
       }
     }
     backendResponse.headers.forEach((value, key) => {

@@ -10,7 +10,9 @@ export function useRegisterForm() {
 
   const register = async (data: RegisterRequest) => {
     await mutation.mutateAsync(data);
-    router.push("/auth/register/success");
+    // Registration always results in EMAIL_VERIFICATION_REQUIRED; route
+    // to the verification page instead of the success page.
+    router.push("/auth/verify-email/required");
   };
 
   return {

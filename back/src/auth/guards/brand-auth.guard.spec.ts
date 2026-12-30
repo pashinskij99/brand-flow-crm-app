@@ -123,29 +123,94 @@ describe('BrandAuthGuard', () => {
     expect(guard.canActivate(context as any)).toBe(true);
   });
 
-  it('supports brandId from query', () => {
+  it('rejects access when no route brandId is provided', () => {
     mockReflector.get.mockReturnValue(['OWNER']);
     const context = mockContext({
       user: {
         id: 'user-1',
         memberships: [{ brandId: 'brand-1', role: 'OWNER' }],
       },
+      // No params: query/body alone must never select the tenant.
+      query: { brandId: 'brand-1' },
+      body: { brandId: 'brand-1' },
+    });
+
+    expect(() => guard.canActivate(context as any)).toThrow(ForbiddenException);
+  });
+
+  it('rejects a query brandId conflicting with the route brand', () => {
+    mockReflector.get.mockReturnValue(['OWNER']);
+    const context = mockContext({
+      user: {
+        id: 'user-1',
+        memberships: [
+          { brandId: 'brand-1', role: 'OWNER' },
+          { brandId: 'brand-2', role: 'OWNER' },
+        ],
+      },
+      params: { brandId: 'brand-1' },
+      query: { brandId: 'brand-2' },
+    });
+
+    expect(() => guard.canActivate(context as any)).toThrow(ForbiddenException);
+  });
+
+  it('rejects a body brandId conflicting with the route brand', () => {
+    mockReflector.get.mockReturnValue(['OWNER']);
+    const context = mockContext({
+      user: {
+        id: 'user-1',
+        memberships: [
+          { brandId: 'brand-1', role: 'OWNER' },
+          { brandId: 'brand-2', role: 'OWNER' },
+        ],
+      },
+      params: { brandId: 'brand-1' },
+      body: { brandId: 'brand-2' },
+    });
+
+    expect(() => guard.canActivate(context as any)).toThrow(ForbiddenException);
+  });
+
+  it('allows a matching query brandId alongside the route brand', () => {
+    mockReflector.get.mockReturnValue(['OWNER']);
+    const context = mockContext({
+      user: {
+        id: 'user-1',
+        memberships: [{ brandId: 'brand-1', role: 'OWNER' }],
+      },
+      params: { brandId: 'brand-1' },
       query: { brandId: 'brand-1' },
     });
 
     expect(guard.canActivate(context as any)).toBe(true);
   });
 
-  it('supports brandId from body', () => {
+  it('rejects an owner of another brand accessing brand-1 (removed membership)', () => {
     mockReflector.get.mockReturnValue(['OWNER']);
     const context = mockContext({
       user: {
         id: 'user-1',
-        memberships: [{ brandId: 'brand-1', role: 'OWNER' }],
+        memberships: [{ brandId: 'brand-2', role: 'OWNER' }],
       },
-      body: { brandId: 'brand-1' },
+      params: { brandId: 'brand-1' },
     });
 
+    expect(() => guard.canActivate(context as any)).toThrow(ForbiddenException);
+  });
+
+  it('attaches the verified route brand and role to the request', () => {
+    mockReflector.get.mockReturnValue(['OWNER']);
+    const request: Record<string, unknown> = {
+      user: {
+        id: 'user-1',
+        memberships: [{ brandId: 'brand-1', role: 'OWNER' }],
+      },
+      params: { brandId: 'brand-1' },
+    };
+    const context = mockContext(request);
+
     expect(guard.canActivate(context as any)).toBe(true);
+    expect(request.brand).toEqual({ id: 'brand-1', role: 'OWNER' });
   });
 });

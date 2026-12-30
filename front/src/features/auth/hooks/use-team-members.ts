@@ -10,27 +10,33 @@ export const TEAM_QUERY_KEYS = {
   subscription: (brandId: string) => ["team", "subscription", brandId],
 } as const;
 
-export const useTeamMembers = (brandId: string) => {
+/**
+ * Team data is OWNER-only (BF-003): hooks stay disabled until the
+ * caller confirms the resolved membership is OWNER of the selected
+ * brand. A disabled hook issues no request, so a non-owner never
+ * triggers the restricted endpoints and no denial/refresh loop occurs.
+ */
+export const useTeamMembers = (brandId: string, enabled = true) => {
   return useQuery({
     queryKey: TEAM_QUERY_KEYS.members(brandId),
     queryFn: () => authApi.getTeamMembers(brandId).then((res) => res.data),
-    enabled: !!brandId,
+    enabled: !!brandId && enabled,
   });
 };
 
-export const useInvitations = (brandId: string) => {
+export const useInvitations = (brandId: string, enabled = true) => {
   return useQuery({
     queryKey: TEAM_QUERY_KEYS.invitations(brandId),
     queryFn: () => authApi.getInvitations(brandId).then((res) => res.data),
-    enabled: !!brandId,
+    enabled: !!brandId && enabled,
   });
 };
 
-export const useSubscription = (brandId: string) => {
+export const useSubscription = (brandId: string, enabled = true) => {
   return useQuery({
     queryKey: TEAM_QUERY_KEYS.subscription(brandId),
     queryFn: () => authApi.getSubscription(brandId).then((res) => res.data),
-    enabled: !!brandId,
+    enabled: !!brandId && enabled,
   });
 };
 

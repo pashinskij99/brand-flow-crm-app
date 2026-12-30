@@ -1,9 +1,18 @@
-import { Injectable, NestMiddleware, UnauthorizedException } from '@nestjs/common';
+import {
+  Injectable,
+  NestMiddleware,
+  ForbiddenException,
+} from '@nestjs/common';
 import { Request, Response, NextFunction } from 'express';
 import { randomBytes } from 'node:crypto';
 
 const CSRF_TOKEN_COOKIE = 'csrf_token';
 const CSRF_TOKEN_HEADER = 'x-csrf-token';
+
+/** Stable machine-readable code for CSRF failures, serialized by the
+ *  global HttpExceptionFilter as body.code. Distinct from ordinary
+ *  permission (403) errors, which carry no code. */
+export const CSRF_ERROR_CODE = 'CSRF_TOKEN_INVALID';
 
 const STATE_CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
@@ -38,7 +47,9 @@ export class CsrfMiddleware implements NestMiddleware {
     const headerToken = req.headers[CSRF_TOKEN_HEADER.toLowerCase()] as string;
 
     if (!cookieToken || !headerToken || cookieToken !== headerToken) {
-      throw new UnauthorizedException('CSRF token validation failed');
+      const error = new ForbiddenException('CSRF token validation failed');
+      (error as ForbiddenException & { code: string }).code = CSRF_ERROR_CODE;
+      throw error;
     }
 
     next();

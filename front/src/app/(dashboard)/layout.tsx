@@ -1,6 +1,7 @@
 import { CRMSidebar } from "@/components/crm-sidebar";
 import { DashboardHeader } from "@/components/ui/dashboard-header";
 import { SidebarProvider } from "@/components/ui/sidebar";
+import { OnboardingGate } from "@/features/auth/components/onboarding-gate";
 
 export default function DashboardLayout({
   children,
@@ -12,7 +13,7 @@ export default function DashboardLayout({
       <CRMSidebar />
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <DashboardHeader />
-        {children}
+        <OnboardingGate>{children}</OnboardingGate>
       </div>
     </SidebarProvider>
   );

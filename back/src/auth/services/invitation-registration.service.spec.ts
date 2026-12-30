@@ -119,6 +119,7 @@ describe('InvitationRegistrationService.registerInvitation', () => {
           lastName: 'User',
           status: 'ACTIVE',
           emailVerifiedAt: expect.any(Date),
+          onboardingCompletedAt: expect.any(Date),
         },
         select: { id: true, email: true }
       });

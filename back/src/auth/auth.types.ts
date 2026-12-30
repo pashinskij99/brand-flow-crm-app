@@ -28,10 +28,39 @@ export interface TokenPayload {
   jti?: string;
 }
 
+/**
+ * Payload of the restricted email verification session token. The
+ * distinct `type` and separate signing secret ensure verification
+ * tokens can never be accepted as access or refresh tokens.
+ */
+export interface VerificationTokenPayload {
+  sub: string;
+  type: 'verification';
+  jti: string;
+}
+
 export interface Tokens {
   accessToken: string;
   refreshToken: string;
 }
+
+/**
+ * Structured authentication outcome. Pending users receive
+ * EMAIL_VERIFICATION_REQUIRED with a restricted verification session
+ * instead of regular tokens; verified users receive AUTHENTICATED.
+ */
+export type AuthenticationOutcome =
+  | {
+      outcome: 'AUTHENTICATED';
+      user: AuthenticatedUser;
+      tokens: Tokens;
+    }
+  | {
+      outcome: 'EMAIL_VERIFICATION_REQUIRED';
+      user: AuthenticatedUser;
+      verificationToken: string;
+      expiresAt: Date;
+    };
 
 export interface ValidatedUser {
   id: string;

@@ -1,8 +1,8 @@
-'use client';
+"use client";
 
-import { AuthShell } from '@/features/auth/components/auth-shell';
-import { Button } from '@/components/ui/button';
-import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
+import { AuthShell } from "@/features/auth/components/auth-shell";
+import { Button } from "@/components/ui/button";
+import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 
 export default function RegisterSuccessPage() {
   return (
@@ -16,7 +16,9 @@ export default function RegisterSuccessPage() {
             Що робити далі
           </h2>
           <ul className="text-sm text-muted-foreground space-y-2 list-disc list-inside">
-            <li>Відкрийте свою поштову скриньку і знайдіть листа від BrandFlow.</li>
+            <li>
+              Відкрийте свою поштову скриньку і знайдіть листа від BrandFlow.
+            </li>
             <li>Натисніть посилання підтвердження в листі.</li>
             <li>Якщо листа немає, перевірте папку «Спам».</li>
             <li>Після підтвердження увійдіть у свій обліковий запис.</li>
@@ -31,7 +33,10 @@ export default function RegisterSuccessPage() {
           </AlertDescription>
         </Alert>
 
-        <Button className="w-full" onClick={() => window.location.href = '/auth/login'}>
+        <Button
+          className="w-full"
+          onClick={() => (window.location.href = "/auth/login")}
+        >
           Перейти до входу
         </Button>
       </div>
